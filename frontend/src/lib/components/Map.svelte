@@ -3,6 +3,7 @@
   import type { Station, TideResponse, Conditions } from '$lib/api';
   import { regionColor } from '$lib/api';
   import StationPopup from './StationPopup.svelte';
+  import BottomSheet from './BottomSheet.svelte';
 
   export let stations: Station[] = [];
   export let selected: Station | null = null;
@@ -28,7 +29,24 @@
   let popupComponent: StationPopup | null = null;
   let leafletPopup: any = null;
 
+  // 휴대폰(좁은 화면)에서는 지도 위 팝업 대신 하단 시트로 연다
+  const MOBILE_QUERY = '(max-width: 640px)';
+  const SHEET_RATIO = 0.58; // BottomSheet의 기본 높이와 같게
+  let isMobile = false;
+  let sheetOpen = false;
+  let sheetBody: HTMLDivElement;
+
+  function closeSheet() {
+    sheetOpen = false;
+    popupComponent?.$destroy();
+    popupComponent = null;
+  }
+
   onMount(async () => {
+    const mq = window.matchMedia(MOBILE_QUERY);
+    isMobile = mq.matches;
+    mq.addEventListener('change', (e) => (isMobile = e.matches));
+
     L = (await import('leaflet')).default;
     await import('leaflet/dist/leaflet.css');
 
@@ -156,10 +174,13 @@
   }
 
   async function handleSelectionChange(station: Station) {
-    // 팝업은 마커 위쪽으로 열리므로, 마커를 화면 하단으로 보내 팝업 공간 확보
     const targetZoom = Math.max(map.getZoom(), 10);
     const markerPx = map.project([station.lat, station.lon], targetZoom);
-    const offsetCenter = map.unproject(markerPx.subtract([0, 160]), targetZoom);
+    // 팝업(PC)은 마커 위쪽으로 열리므로 마커를 아래로 보내 공간을 만들고,
+    // 시트(휴대폰)는 화면 아래를 덮으므로 마커를 시트 위 지도의 가운데로 올린다.
+    // PC 팝업은 물때 곡선이 들어가 약 600px 높이라, 마커를 충분히 아래로 내린다
+    const shift = isMobile ? -(mapEl.clientHeight * SHEET_RATIO) / 2 : Math.min(260, mapEl.clientHeight * 0.3);
+    const offsetCenter = map.unproject(markerPx.subtract([0, shift]), targetZoom);
     map.flyTo(offsetCenter, targetZoom, { duration: 0.6 });
 
     // 마커 강조
@@ -173,17 +194,24 @@
     // 기존 팝업 컴포넌트 destroy
     popupComponent?.$destroy();
 
-    // 새 컨테이너 생성하고 Svelte 컴포넌트 마운트
+    if (isMobile) {
+      map.closePopup();
+      sheetOpen = true;
+      await tick();
+    }
+
+    // 새 컨테이너(PC) 또는 시트 본문(휴대폰)에 Svelte 컴포넌트 마운트
     popupEl = document.createElement('div');
     popupComponent = new StationPopup({
-      target: popupEl,
+      target: isMobile ? sheetBody : popupEl,
       props: {
         station,
         tide,
         conditions,
         selectedDate,
         loading,
-        error
+        error,
+        fluid: isMobile
       }
     });
 
@@ -194,6 +222,8 @@
     popupComponent.$on('openMonth', () => {
       dispatch('openMonth');
     });
+
+    if (isMobile) return;
 
     // Leaflet 팝업 열기
     // autoPanPaddingTopLeft: 좌상단 오버레이(브랜드+지역버튼, ≈150px)와 겹치지 않게 마진
@@ -214,6 +244,10 @@
 </script>
 
 <div class="map" bind:this={mapEl}></div>
+
+<BottomSheet open={sheetOpen} label={selected ? `${selected.name} 물때` : '관측소 물때'} on:close={closeSheet}>
+  <div bind:this={sheetBody}></div>
+</BottomSheet>
 
 <style>
   .map {

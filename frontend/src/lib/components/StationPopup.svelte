@@ -3,6 +3,7 @@
   import { findSeaPartingSpot } from '$lib/api';
   import { getLunarInfo } from '$lib/lunar';
   import { createEventDispatcher } from 'svelte';
+  import TideCurve from './TideCurve.svelte';
 
   export let station: Station;
   export let tide: TideResponse | null = null;
@@ -10,6 +11,8 @@
   export let selectedDate: string;  // YYYYMMDD
   export let loading = false;
   export let error: string | null = null;
+  /** 하단 시트 안에서는 폭을 화면에 맞춘다. */
+  export let fluid = false;
 
   const dispatch = createEventDispatcher<{ dateChange: string; openMonth: undefined }>();
 
@@ -55,7 +58,7 @@
   }
 </script>
 
-<div class="popup">
+<div class="popup" class:fluid>
   <header>
     <div>
       <h3>{station.name}</h3>
@@ -124,6 +127,7 @@
 
     <!-- 만조/간조 -->
     {#if tide}
+      <TideCurve events={tide.events} isToday={isToday(selectedDate)} />
       <ul class="events">
         {#each tide.events as e}
           <li>
@@ -147,8 +151,15 @@
 <style>
   .popup {
     width: 320px;
+    max-width: 100%;
     font-family: inherit;
     padding: 4px;
+  }
+  .popup.fluid {
+    width: auto;
+  }
+  .popup.fluid header {
+    padding-right: 44px; /* 시트의 닫기 버튼 자리 */
   }
 
   header {
