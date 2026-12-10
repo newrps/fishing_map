@@ -14,10 +14,12 @@ use tower_http::trace::TraceLayer;
 
 mod conditions;
 mod stations;
+mod wind;
 
 #[derive(Clone)]
 struct AppState {
     http: reqwest::Client,
+    wind: Arc<wind::WindCache>,
     service_key: String,
 }
 
@@ -108,6 +110,7 @@ async fn main() -> anyhow::Result<()> {
         http: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build()?,
+        wind: Arc::new(wind::WindCache::default()),
         service_key,
     });
 
@@ -123,6 +126,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/tide/:code/:date", get(tide_for_date))
         .route("/api/conditions/:code", get(conditions_for_station))
         .route("/api/conditions/:code/:date", get(conditions_for_date))
+        .route("/api/wind-grid", get(wind_grid))
         .with_state(state)
         .layer(cors)
         .layer(TraceLayer::new_for_http());
@@ -177,6 +181,15 @@ async fn conditions_for_station(
         .await
         .map(Json)
         .map_err(|e| ApiError::upstream(format!("Open-Meteo failed: {e}")))
+}
+
+async fn wind_grid(State(state): State<Arc<AppState>>) -> Result<Json<wind::WindGrid>, ApiError> {
+    state
+        .wind
+        .get(&state.http)
+        .await
+        .map(Json)
+        .map_err(|e| ApiError::upstream(format!("Open-Meteo wind failed: {e}")))
 }
 
 async fn conditions_for_date(

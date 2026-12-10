@@ -4,6 +4,8 @@
   import { regionColor } from '$lib/api';
   import StationPopup from './StationPopup.svelte';
   import BottomSheet from './BottomSheet.svelte';
+  import WindLayer from './WindLayer.svelte';
+  import type { WindGrid } from '$lib/api';
 
   export let stations: Station[] = [];
   export let selected: Station | null = null;
@@ -14,11 +16,16 @@
   export let error: string | null = null;
   // 외부에서 카메라 이동 트리거. ts 값이 바뀔 때마다 fly.
   export let flyTarget: { lat: number; lon: number; zoom: number; ts: number } | null = null;
+  /** 바람 흐름 애니메이션 켜기 */
+  export let showWind = false;
+  let mapReady = false;
 
   const dispatch = createEventDispatcher<{
     select: Station;
     dateChange: string;
     openMonth: undefined;
+    windLoaded: WindGrid;
+    windFailed: string;
   }>();
 
   let mapEl: HTMLDivElement;
@@ -115,6 +122,7 @@
     });
 
     renderMarkers();
+    mapReady = true;
   });
 
   onDestroy(() => {
@@ -244,6 +252,15 @@
 </script>
 
 <div class="map" bind:this={mapEl}></div>
+
+{#if mapReady && showWind}
+  <WindLayer
+    {map}
+    {L}
+    on:loaded={(e) => dispatch('windLoaded', e.detail)}
+    on:failed={(e) => dispatch('windFailed', e.detail)}
+  />
+{/if}
 
 <BottomSheet open={sheetOpen} label={selected ? `${selected.name} 물때` : '관측소 물때'} on:close={closeSheet}>
   <div bind:this={sheetBody}></div>

@@ -187,6 +187,15 @@
     flyTarget = { ...v, ts: Date.now() };
   }
 
+  // 바람 흐름
+  let showWind = false;
+  let windTime = '';
+  let windError: string | null = null;
+  function toggleWind() {
+    showWind = !showWind;
+    windError = null;
+  }
+
   // 월간 캘린더 모달
   let monthOpen = false;
   function openMonth() { if (selected) monthOpen = true; }
@@ -215,6 +224,9 @@
     on:select={handleSelect}
     on:dateChange={handleDateChange}
     on:openMonth={openMonth}
+    {showWind}
+    on:windLoaded={(e) => (windTime = e.detail.time.slice(11, 16))}
+    on:windFailed={(e) => (windError = e.detail)}
   />
 
   {#if monthOpen && selected}
@@ -257,8 +269,36 @@
           {r}
         </button>
       {/each}
+      <button
+        class="jump-btn wind-btn"
+        class:on={showWind}
+        aria-pressed={showWind}
+        on:click={toggleWind}
+        title="바다 바람 흐름 보기"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="wind-icon">
+          <path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        바람
+      </button>
     </div>
   </div>
+
+  {#if showWind}
+    <div class="overlay bottom-left wind-legend" role="note">
+      {#if windError}
+        <span class="wind-err">바람 정보를 불러오지 못했습니다</span>
+      {:else}
+        <div class="wind-scale">
+          <span><i style="background:#00796B"></i>~4</span>
+          <span><i style="background:#D6A000"></i>4~8</span>
+          <span><i style="background:#EF6C00"></i>8~14</span>
+          <span><i style="background:#D32F2F"></i>14~ m/s</span>
+        </div>
+        <small>{windTime ? `${windTime} 기준 · ` : ''}지상 10m 바람 · Open-Meteo</small>
+      {/if}
+    </div>
+  {/if}
 
   {#if loadStationsError}
     <div class="overlay bottom-center error-banner">
@@ -366,6 +406,37 @@
     bottom: 16px;
     right: 16px;
   }
+  .bottom-left {
+    bottom: 24px;
+    left: 16px;
+  }
+
+  .wind-btn { border-color: rgba(0, 61, 92, 0.15); }
+  .wind-btn.on {
+    background: #003D5C;
+    color: #fff;
+    border-color: #003D5C;
+  }
+  .wind-icon { width: 16px; height: 16px; }
+  .jump-btn:focus-visible { outline: 2px solid #FFB800; outline-offset: 2px; }
+
+  .wind-legend {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+    padding: 8px 12px;
+    box-shadow: 0 2px 12px rgba(0, 61, 92, 0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    color: #334;
+  }
+  .wind-scale { display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
+  .wind-scale span { display: inline-flex; align-items: center; gap: 4px; }
+  .wind-scale i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .wind-legend small { color: #778; font-size: 10px; }
+  .wind-err { color: #c62828; }
   .hint-card {
     background: rgba(0, 61, 92, 0.85);
     color: #fff;
@@ -390,6 +461,8 @@
   }
 
   @media (max-width: 480px) {
+    .bottom-left { left: 8px; bottom: 34px; }
+    .wind-scale { gap: 6px; }
     .top-left {
       top: 8px;
       left: 8px;

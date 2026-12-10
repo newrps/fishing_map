@@ -43,6 +43,25 @@ export interface Conditions {
 
 const BASE = '/api';
 
+/** 바다 전체 바람 격자 (남→북 행, 행마다 서→동). 단위 m/s */
+export interface WindGrid {
+  lat0: number;
+  lon0: number;
+  step: number;
+  nlat: number;
+  nlon: number;
+  u: number[];
+  v: number[];
+  speed: number[];
+  time: string;
+}
+
+export async function fetchWindGrid(): Promise<WindGrid> {
+  const res = await fetch(`${BASE}/wind-grid`);
+  if (!res.ok) throw new Error(`wind: ${res.status}`);
+  return res.json();
+}
+
 export async function fetchStations(): Promise<Station[]> {
   const res = await fetch(`${BASE}/stations`);
   if (!res.ok) throw new Error(`stations: ${res.status}`);

@@ -25,6 +25,8 @@ cargo run
 - `GET /api/stations` — 전국 50여 개 조위관측소 목록
 - `GET /api/tide/:code` — 오늘 만조·간조 (예: `/api/tide/DT_0001`)
 - `GET /api/tide/:code/:date` — 특정 날짜 (date=YYYYMMDD)
+- `GET /api/conditions/:code[/:date]` — 날씨·수온·파고 (Open-Meteo)
+- `GET /api/wind-grid` — 바다 전체 바람 격자 (0.75°, 168지점, u/v·풍속 m/s). Open-Meteo에서 한 번에 받아 1시간 캐시 → 지도 [바람] 버튼의 흐름 애니메이션에 사용
 
 ### 2. 프론트엔드
 
