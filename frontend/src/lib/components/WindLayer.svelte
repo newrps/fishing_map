@@ -93,16 +93,44 @@
     particles = Array.from({ length: count }, () => spawn());
   }
 
-  // 끌기가 끝났을 때 캔버스가 화면에서 많이 벗어났으면 다시 가운데로 맞춘다
-  function recenterIfDrifted() {
-    if (!origin) return;
+  let shiftCanvas: HTMLCanvasElement | null = null;
+
+  // 끌기가 끝나면 캔버스를 다시 화면 가운데로 맞춘다. 이미 그린 꼬리와 입자는 지우지 않고
+  // 같은 거리만큼 옮겨 붙여서, 손을 놓는 순간에도 흐름이 끊기지 않게 한다.
+  function recenter() {
+    if (!origin || !ctx) return;
     const size = map.getSize();
-    const now = map.containerPointToLayerPoint([0, 0]);
-    const dx = Math.abs(now.x - (origin.x + size.x * PAD));
-    const dy = Math.abs(now.y - (origin.y + size.y * PAD));
-    if (dx > size.x * PAD * 0.6 || dy > size.y * PAD * 0.6) {
-      if (reduceMotion) start();
-      else resize();
+    const padX = Math.round(size.x * PAD);
+    const padY = Math.round(size.y * PAD);
+    if (size.x + padX * 2 !== w || size.y + padY * 2 !== h) {
+      start(); // 화면 크기가 바뀐 경우만 새로 그린다
+      return;
+    }
+    const next = map.containerPointToLayerPoint([-padX, -padY]);
+    const dx = Math.round(next.x - origin.x);
+    const dy = Math.round(next.y - origin.y);
+    if (!dx && !dy) return;
+    if (reduceMotion) {
+      origin = next;
+      L.DomUtil.setPosition(canvas, origin);
+      drawStatic();
+      return;
+    }
+    // 그려진 그림을 (-dx, -dy)만큼 옮긴다
+    shiftCanvas ??= document.createElement('canvas');
+    shiftCanvas.width = canvas.width;
+    shiftCanvas.height = canvas.height;
+    shiftCanvas.getContext('2d')!.drawImage(canvas, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(shiftCanvas, -dx * dpr, -dy * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    origin = next;
+    L.DomUtil.setPosition(canvas, origin);
+    for (const p of particles) {
+      p.x -= dx;
+      p.y -= dy;
+      if (p.x < 0 || p.y < 0 || p.x > w || p.y > h) spawn(p);
     }
   }
 
@@ -208,7 +236,7 @@
     ctx = canvas.getContext('2d')!;
     map.on('zoomstart', stop);
     map.on('zoomend resize', start);
-    map.on('moveend', recenterIfDrifted);
+    map.on('moveend', recenter);
     document.addEventListener('visibilitychange', onVisibility);
     load();
     refreshTimer = setInterval(load, REFRESH_MS);
@@ -220,7 +248,7 @@
     if (map) {
       map.off('zoomstart', stop);
       map.off('zoomend resize', start);
-      map.off('moveend', recenterIfDrifted);
+      map.off('moveend', recenter);
     }
     document.removeEventListener('visibilitychange', onVisibility);
     canvas?.remove();
