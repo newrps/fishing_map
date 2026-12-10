@@ -40,19 +40,21 @@
   function markerRadius(zoom: number, isSelected: boolean): number {
     const base = isMobile ? 5 : 8;
     const byZoom = zoom <= 6 ? -1 : zoom >= 10 ? 1 : 0;
-    return Math.max(3.5, base + byZoom) + (isSelected ? (isMobile ? 3 : 4) : 0);
+    // 선택은 크기보다 테두리 색(남색)으로 강조한다
+    return Math.max(3.5, base + byZoom) + (isSelected ? (isMobile ? 1.5 : 2) : 0);
   }
   function markerWeight(isSelected: boolean): number {
-    if (isSelected) return isMobile ? 2.5 : 3;
+    if (isSelected) return isMobile ? 2 : 2.5;
     return isMobile ? 1.5 : 2;
   }
+  const SELECTED_RING = '#003D5C';
   function restyleMarkers() {
     if (!map) return;
     const z = map.getZoom();
     for (const [code, m] of Object.entries(markersByCode)) {
       const sel = code === selectedCode;
       m.setRadius(markerRadius(z, sel));
-      m.setStyle({ weight: markerWeight(sel) });
+      m.setStyle({ weight: markerWeight(sel), color: sel ? SELECTED_RING : '#fff' });
       if (sel) m.bringToFront();
     }
   }
@@ -171,7 +173,7 @@
       const marker = L.circleMarker([s.lat, s.lon], {
         radius: markerRadius(z, sel),
         fillColor: regionColor(s.region),
-        color: '#fff',
+        color: sel ? SELECTED_RING : '#fff',
         weight: markerWeight(sel),
         fillOpacity: 0.95,
         interactive: false
@@ -184,10 +186,13 @@
         fillColor: '#000',
         fillOpacity: 0
       }).addTo(map);
-      hit.bindTooltip(`${s.name} (${s.region})`, {
-        direction: 'top',
-        offset: [0, -8]
-      });
+      // 휴대폰은 누르면 시트에 이름이 나오므로 말풍선을 띄우지 않는다 (남아서 시트와 겹침)
+      if (!isMobile) {
+        hit.bindTooltip(`${s.name} (${s.region})`, {
+          direction: 'top',
+          offset: [0, -8]
+        });
+      }
       hit.on('click', () => dispatch('select', s));
 
       markersByCode[s.code] = marker;
@@ -279,6 +284,8 @@
       maxWidth: 360,
       minWidth: 320,
       className: 'station-popup',
+      // 팝업 꼬리가 점을 덮지 않게 점 위쪽에서 열기
+      offset: [0, -6],
       autoPanPaddingTopLeft: [16, 170],
       autoPanPaddingBottomRight: [16, 60]
     })
@@ -308,6 +315,10 @@
     width: 100%;
     height: 100%;
     background: #cfe5f3;
+  }
+  /* 클릭(터치)할 때 생기는 초점 테두리가 누름 영역(사각형)을 둘러싸 점이 커 보이지 않게 */
+  :global(path.leaflet-interactive:focus) {
+    outline: none;
   }
   :global(.vworld-base) {
     filter: saturate(0.5) brightness(1.04) hue-rotate(-3deg);
