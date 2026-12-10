@@ -32,6 +32,30 @@
   let map: any;
   let L: any;
   let markersByCode: Record<string, any> = {};
+  // 눈에 안 보이는 큰 누름 영역 (점이 작아도 손가락으로 누르기 쉽게)
+  let hitByCode: Record<string, any> = {};
+  let selectedCode: string | null = null;
+
+  // 점 크기: 휴대폰은 작게, 지도를 넓게 볼수록 조금 더 작게, 확대하면 조금 크게
+  function markerRadius(zoom: number, isSelected: boolean): number {
+    const base = isMobile ? 5 : 8;
+    const byZoom = zoom <= 6 ? -1 : zoom >= 10 ? 1 : 0;
+    return Math.max(3.5, base + byZoom) + (isSelected ? (isMobile ? 3 : 4) : 0);
+  }
+  function markerWeight(isSelected: boolean): number {
+    if (isSelected) return isMobile ? 2.5 : 3;
+    return isMobile ? 1.5 : 2;
+  }
+  function restyleMarkers() {
+    if (!map) return;
+    const z = map.getZoom();
+    for (const [code, m] of Object.entries(markersByCode)) {
+      const sel = code === selectedCode;
+      m.setRadius(markerRadius(z, sel));
+      m.setStyle({ weight: markerWeight(sel) });
+      if (sel) m.bringToFront();
+    }
+  }
   let popupEl: HTMLDivElement;        // Svelte 컴포넌트가 마운트되는 컨테이너
   let popupComponent: StationPopup | null = null;
   let leafletPopup: any = null;
@@ -52,7 +76,10 @@
   onMount(async () => {
     const mq = window.matchMedia(MOBILE_QUERY);
     isMobile = mq.matches;
-    mq.addEventListener('change', (e) => (isMobile = e.matches));
+    mq.addEventListener('change', (e) => {
+      isMobile = e.matches;
+      restyleMarkers();
+    });
 
     L = (await import('leaflet')).default;
     await import('leaflet/dist/leaflet.css');
@@ -122,6 +149,7 @@
     });
 
     renderMarkers();
+    map.on('zoomend', restyleMarkers);
     mapReady = true;
   });
 
@@ -133,24 +161,37 @@
   function renderMarkers() {
     if (!map || !L) return;
     Object.values(markersByCode).forEach((m: any) => m.remove());
+    Object.values(hitByCode).forEach((m: any) => m.remove());
     markersByCode = {};
+    hitByCode = {};
+    const z = map.getZoom();
 
     for (const s of stations) {
+      const sel = s.code === selectedCode;
       const marker = L.circleMarker([s.lat, s.lon], {
-        radius: 8,
+        radius: markerRadius(z, sel),
         fillColor: regionColor(s.region),
         color: '#fff',
-        weight: 2,
-        fillOpacity: 0.95
+        weight: markerWeight(sel),
+        fillOpacity: 0.95,
+        interactive: false
       }).addTo(map);
 
-      marker.bindTooltip(`${s.name} (${s.region})`, {
+      // 보이지 않는 누름 영역: 툴팁과 클릭은 여기서 받는다
+      const hit = L.circleMarker([s.lat, s.lon], {
+        radius: 14,
+        stroke: false,
+        fillColor: '#000',
+        fillOpacity: 0
+      }).addTo(map);
+      hit.bindTooltip(`${s.name} (${s.region})`, {
         direction: 'top',
         offset: [0, -8]
       });
+      hit.on('click', () => dispatch('select', s));
 
-      marker.on('click', () => dispatch('select', s));
       markersByCode[s.code] = marker;
+      hitByCode[s.code] = hit;
     }
   }
 
@@ -191,13 +232,9 @@
     const offsetCenter = map.unproject(markerPx.subtract([0, shift]), targetZoom);
     map.flyTo(offsetCenter, targetZoom, { duration: 0.6 });
 
-    // 마커 강조
-    Object.entries(markersByCode).forEach(([code, m]: [string, any]) => {
-      m.setStyle({
-        radius: code === station.code ? 12 : 8,
-        weight: code === station.code ? 3 : 2
-      });
-    });
+    // 마커 강조 (확대가 끝나면 zoomend에서 크기를 다시 맞춘다)
+    selectedCode = station.code;
+    restyleMarkers();
 
     // 기존 팝업 컴포넌트 destroy
     popupComponent?.$destroy();

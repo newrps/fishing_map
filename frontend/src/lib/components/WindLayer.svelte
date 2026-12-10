@@ -2,7 +2,9 @@
   // 바다 전체 바람 흐름 애니메이션. 백엔드 /api/wind-grid의 격자 바람(u, v)을 이중선형
   // 보간해, 입자 수백~천여 개가 바람을 따라 흐르며 꼬리를 남기게 그린다.
   // 캔버스는 지도 타일과 관측소 표시 사이의 전용 pane에 넣어 표시를 가리지 않는다.
-  // 지도를 움직이거나 확대하는 동안은 멈췄다가 끝나면 다시 시작한다.
+  // 끌어서 옮기는 동안에도 계속 흐른다: 캔버스가 지도 pane과 함께 움직이고, 화면보다
+  // 사방 30% 넓게 그려 두며, 입자 위치는 지도 레이어 좌표로 계산한다.
+  // 확대·축소할 때만(축척이 바뀌므로) 잠깐 멈췄다가 다시 그린다.
   // "움직임 줄이기" 설정에서는 애니메이션 대신 멈춘 바람 선만 그린다.
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import { fetchWindGrid, type WindGrid } from '$lib/api';
@@ -25,8 +27,12 @@
   let running = false;
   let reduceMotion = false;
   let dpr = 1;
-  let w = 0;
+  let w = 0; // 캔버스 크기 (화면 + 사방 여백)
   let h = 0;
+  /** 화면 크기에 대한 사방 여백 비율 */
+  const PAD = 0.3;
+  /** 캔버스 왼쪽 위의 지도 레이어 좌표 */
+  let origin: any = null;
   let refreshTimer: ReturnType<typeof setInterval>;
 
   type P = { x: number; y: number; age: number; max: number };
@@ -67,24 +73,42 @@
 
   function resize() {
     const size = map.getSize();
-    w = size.x;
-    h = size.y;
+    const padX = Math.round(size.x * PAD);
+    const padY = Math.round(size.y * PAD);
+    w = size.x + padX * 2;
+    h = size.y + padY * 2;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
-    // 캔버스 왼쪽 위를 지도 화면 왼쪽 위에 맞춘다 (pane은 지도와 함께 이동)
-    L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
+    // 캔버스를 화면보다 사방 여백만큼 넓게, 지도 레이어 좌표에 고정 (pane은 지도와 함께 이동)
+    origin = map.containerPointToLayerPoint([-padX, -padY]);
+    L.DomUtil.setPosition(canvas, origin);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const count = Math.round(Math.min(1400, (w * h) / (w < 700 ? 900 : 650)));
+    // 입자 밀도는 화면 넓이 기준 (여백까지 같은 밀도)
+    const density = size.x < 700 ? 900 : 650;
+    const count = Math.round(Math.min(2400, (w * h) / density));
     particles = Array.from({ length: count }, () => spawn());
   }
 
-  // 한 단계: 화면 좌표 (x, y)에서 바람만큼 움직인 위치와 풍속
+  // 끌기가 끝났을 때 캔버스가 화면에서 많이 벗어났으면 다시 가운데로 맞춘다
+  function recenterIfDrifted() {
+    if (!origin) return;
+    const size = map.getSize();
+    const now = map.containerPointToLayerPoint([0, 0]);
+    const dx = Math.abs(now.x - (origin.x + size.x * PAD));
+    const dy = Math.abs(now.y - (origin.y + size.y * PAD));
+    if (dx > size.x * PAD * 0.6 || dy > size.y * PAD * 0.6) {
+      if (reduceMotion) start();
+      else resize();
+    }
+  }
+
+  // 한 단계: 캔버스 좌표 (x, y)에서 바람만큼 움직인 위치와 풍속
   function step(x: number, y: number): [number, number, number] | null {
-    const ll = map.containerPointToLatLng([x, y]);
+    const ll = map.layerPointToLatLng(origin.add([x, y]));
     const wv = windAt(ll.lat, ll.lng);
     if (!wv) return null;
     return [x + wv[0] * PX_PER_MS, y - wv[1] * PX_PER_MS, wv[2]];
@@ -182,8 +206,9 @@
     pane.style.pointerEvents = 'none';
     canvas = L.DomUtil.create('canvas', 'wind-canvas', pane);
     ctx = canvas.getContext('2d')!;
-    map.on('movestart zoomstart', stop);
-    map.on('moveend zoomend resize', start);
+    map.on('zoomstart', stop);
+    map.on('zoomend resize', start);
+    map.on('moveend', recenterIfDrifted);
     document.addEventListener('visibilitychange', onVisibility);
     load();
     refreshTimer = setInterval(load, REFRESH_MS);
@@ -193,8 +218,9 @@
     stop();
     clearInterval(refreshTimer);
     if (map) {
-      map.off('movestart zoomstart', stop);
-      map.off('moveend zoomend resize', start);
+      map.off('zoomstart', stop);
+      map.off('zoomend resize', start);
+      map.off('moveend', recenterIfDrifted);
     }
     document.removeEventListener('visibilitychange', onVisibility);
     canvas?.remove();
