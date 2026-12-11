@@ -49,6 +49,16 @@
       null
     );
 
+  // 바람: API는 km/h → 바다 예보에서 쓰는 m/s로. 세기 구간과 색은 지도 바람 범례와 같다
+  $: windMs = conditions?.wind_speed != null ? conditions.wind_speed / 3.6 : null;
+  function windBand(ms: number): { label: string; color: string; bg: string } {
+    if (ms < 4) return { label: '약함', color: '#00796B', bg: '#E0F2F1' };
+    if (ms < 8) return { label: '보통', color: '#8D6E00', bg: '#FFF8E1' };
+    if (ms < 14) return { label: '강함', color: '#E65100', bg: '#FFF3E0' };
+    return { label: '매우 강함', color: '#C62828', bg: '#FFEBEE' };
+  }
+  $: band = windMs != null ? windBand(windMs) : null;
+
   function kindLabel(e: TideEvent): string {
     return e.kind === 'high' ? '만조' : e.kind === 'low' ? '간조' : e.kind;
   }
@@ -117,10 +127,36 @@
             <div class="lbl">수온</div>
           </div>
         </div>
+        <div class="now-cell wind" style={band ? `--wc: ${band.color}; --wbg: ${band.bg}` : ''}>
+          <span class="arrow" aria-hidden="true">
+            {#if conditions.wind_direction != null}
+              <!-- 바람이 불어 가는 방향(풍향 + 180°)으로 화살표를 돌린다 -->
+              <svg viewBox="0 0 24 24" style="transform: rotate({conditions.wind_direction + 180}deg)">
+                <path d="M12 3 L18 15 L12 12 L6 15 Z" fill="currentColor" />
+                <path d="M12 12 V21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+            {/if}
+          </span>
+          <div>
+            <div class="big">
+              {windMs != null ? windMs.toFixed(1) : '—'}<small>m/s</small>
+            </div>
+            <div class="lbl">
+              {conditions.wind_label ? `${conditions.wind_label}풍` : '바람'}
+              {#if band}<span class="band">{band.label}</span>{/if}
+            </div>
+          </div>
+        </div>
+        <div class="now-cell">
+          <span class="emo">〰️</span>
+          <div>
+            <div class="big">{conditions.wave_height?.toFixed(1) ?? '—'}<small>m</small></div>
+            <div class="lbl">파고</div>
+          </div>
+        </div>
         <div class="now-meta">
-          💨 {conditions.wind_label} {conditions.wind_speed?.toFixed(0) ?? '—'}km/h ·
-          파고 {conditions.wave_height?.toFixed(1) ?? '—'}m ·
           습도 {conditions.humidity ?? '—'}%
+          {#if conditions.source !== 'live'} · 날씨는 12시 기준{/if}
         </div>
       </div>
     {/if}
@@ -267,6 +303,26 @@
   .live-tag.forecast { color: #1565C0; background: rgba(227, 242, 253, 0.85); }
   .live-tag.archive { color: #6A1B9A; background: rgba(243, 229, 245, 0.85); }
   .now-cell .emo { font-size: 22px; line-height: 1; }
+  .big small { font-size: 11px; font-weight: 600; margin-left: 1px; color: #557; }
+  .now-cell.wind { background: var(--wbg, rgba(255,255,255,0.7)); }
+  .now-cell .arrow {
+    width: 24px;
+    height: 24px;
+    flex: none;
+    color: var(--wc, #556);
+  }
+  .now-cell .arrow svg { width: 24px; height: 24px; display: block; }
+  .now-cell.wind .big { color: var(--wc, #003D5C); }
+  .band {
+    display: inline-block;
+    margin-left: 3px;
+    padding: 0 5px;
+    border-radius: 6px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--wc, #889);
+  }
   .big { font-size: 17px; font-weight: 600; color: #003D5C; line-height: 1; }
   .lbl { font-size: 10px; color: #666; margin-top: 2px; }
   .now-meta {
