@@ -187,13 +187,26 @@
     flyTarget = { ...v, ts: Date.now() };
   }
 
-  // 바람 흐름
-  let showWind = false;
+  // 바람 흐름: 기본으로 켠다. 사용자가 끄면 이 브라우저에서는 꺼진 상태를 기억한다.
+  const WIND_KEY = 'fishing-map:wind';
+  let showWind = true;
   let windTime = '';
   let windError: string | null = null;
+  onMount(() => {
+    try {
+      if (localStorage.getItem(WIND_KEY) === 'off') showWind = false;
+    } catch {
+      // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)는 기본값(켜짐) 그대로
+    }
+  });
   function toggleWind() {
     showWind = !showWind;
     windError = null;
+    try {
+      localStorage.setItem(WIND_KEY, showWind ? 'on' : 'off');
+    } catch {
+      // 기억만 못 할 뿐 켜고 끄기는 된다
+    }
   }
 
   // 월간 캘린더 모달
