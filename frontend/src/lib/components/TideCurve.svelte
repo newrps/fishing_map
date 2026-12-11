@@ -4,37 +4,24 @@
   // 반 일주기(약 6시간 12분) 떨어진 반대 극값을 가정해 이어 그린다.
   import { onMount } from 'svelte';
   import type { TideEvent } from '$lib/api';
+  import { tideExtremes, type BiteWindows } from '$lib/fishing';
+  import { fmtMin } from '$lib/sun';
 
   export let events: TideEvent[] = [];
   export let isToday = false;
+  /** 입질 시간대 (초록 띠) */
+  export let bite: BiteWindows | null = null;
+  /** 일출·일몰 (분) */
+  export let sun: { rise: number; set: number } | null = null;
 
   const W = 320;
   const H = 140;
   // 아래 여백: 간조 시각 라벨(곡선 아래)과 시간 눈금이 겹치지 않게
   const PAD = { top: 22, right: 10, bottom: 32, left: 10 };
-  const HALF_CYCLE = 372; // 분 (반일주조 반 주기 ≈ 6시간 12분)
   const DAY = 1440;
 
-  type Ext = { t: number; level: number; kind: string };
-
-  function toMin(hhmm: string): number {
-    const [h, m] = hhmm.split(':').map(Number);
-    return h * 60 + m;
-  }
-
   // 시간순 극값 + 하루 양 끝을 덮는 가상 극값
-  $: exts = (() => {
-    const xs: Ext[] = events
-      .filter((e) => e.kind === 'high' || e.kind === 'low')
-      .map((e) => ({ t: toMin(e.time), level: e.level_cm, kind: e.kind }))
-      .sort((a, b) => a.t - b.t);
-    if (xs.length < 2) return xs;
-    const first = xs[0];
-    const last = xs[xs.length - 1];
-    const before: Ext = { t: first.t - HALF_CYCLE, level: xs[1].level, kind: xs[1].kind };
-    const after: Ext = { t: last.t + HALF_CYCLE, level: xs[xs.length - 2].level, kind: xs[xs.length - 2].kind };
-    return [before, ...xs, after];
-  })();
+  $: exts = tideExtremes(events);
 
   // 실제 극값만 (점·라벨용)
   $: real = exts.slice(1, -1);
@@ -113,6 +100,17 @@
         <text x={x(h * 60)} y={H - 3} class="tick" text-anchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>{h}시</text>
       {/each}
 
+      {#if sun}
+        <!-- 해 뜨기 전·해 진 뒤는 옅은 회색 (밤) -->
+        <rect x={x(0)} y={PAD.top - 8} width={x(sun.rise) - x(0)} height={H - PAD.bottom - PAD.top + 8} class="night" />
+        <rect x={x(sun.set)} y={PAD.top - 8} width={x(DAY) - x(sun.set)} height={H - PAD.bottom - PAD.top + 8} class="night" />
+      {/if}
+      {#if bite}
+        {#each bite.spans as [s, e]}
+          <rect x={x(s)} y={PAD.top - 8} width={x(e) - x(s)} height={H - PAD.bottom - PAD.top + 8} class="bite" />
+        {/each}
+      {/if}
+
       <path d={area} fill="url(#tide-fill)" />
       <path d={line} fill="none" stroke="#0077BE" stroke-width="2" stroke-linejoin="round" />
 
@@ -131,7 +129,22 @@
         <circle cx={x(nowMin)} cy={y(nowLevel)} r="4.5" fill="#FFB800" stroke="#fff" stroke-width="2" />
       {/if}
     </svg>
-    <p class="note">만조·간조 시각으로 그린 근사 곡선입니다.</p>
+    {#if bite}
+      <p class="bite-line">
+        <i aria-hidden="true"></i>
+        <b>입질 시간대</b>
+        {#if bite.spans.length}
+          {bite.spans.map(([s, e]) => `${fmtMin(s)}~${fmtMin(e)}`).join(', ')}
+        {:else}
+          이날은 겹치는 시간이 없습니다
+        {/if}
+        <small>({bite.basis})</small>
+      </p>
+    {/if}
+    <p class="note">
+      만조·간조 시각으로 그린 근사 곡선입니다.
+      {#if sun}회색은 밤 (일출 {fmtMin(sun.rise)} · 일몰 {fmtMin(sun.set)}){/if}
+    </p>
   </figure>
 {/if}
 
@@ -172,4 +185,23 @@
   .pt { font-size: 9.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .now { stroke: #FFB800; stroke-width: 1.5; stroke-dasharray: 3 3; }
   .note { margin: 2px 2px 0; font-size: 9.5px; color: #8a97a3; }
+  .bite { fill: #43a047; opacity: 0.16; }
+  .night { fill: #34495e; opacity: 0.07; }
+  .bite-line {
+    margin: 4px 2px 0;
+    font-size: 11px;
+    color: #1b5e20;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+  }
+  .bite-line i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: rgba(67, 160, 71, 0.35);
+    vertical-align: -1px;
+    margin-right: 2px;
+  }
+  .bite-line small { color: #6a8a6c; font-size: 10px; }
 </style>

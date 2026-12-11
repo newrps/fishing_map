@@ -60,6 +60,10 @@
     }
   }
   let popupEl: HTMLDivElement;        // Svelte 컴포넌트가 마운트되는 컨테이너
+  function popupMaxHeight(): number {
+    return Math.max(320, (map?.getSize().y ?? 800) - 250);
+  }
+
   // 관측소 팝업(StationPopup) 또는 지점 팝업(PointPopup)
   let popupComponent: any = null;
   let popupMode: 'station' | 'point' | null = null;
@@ -137,6 +141,8 @@
       autoClose: false,
       closeOnClick: true,
       maxWidth: 340,
+      // 위 오버레이(170px)·아래 여백(60px)을 빼고 화면에 다 들어오게, 넘치면 팝업 안에서 스크롤
+      maxHeight: popupMaxHeight(),
       minWidth: 300,
       className: 'station-popup',
       offset: [0, -6],
@@ -314,6 +320,13 @@
       loading,
       error
     });
+    relayoutPopup();
+  }
+
+  // 내용이 바뀐 뒤 Leaflet 팝업의 높이 제한(넘치면 안에서 스크롤)과 위치를 다시 맞춘다
+  async function relayoutPopup() {
+    await tick();
+    if (leafletPopup && map?.hasLayer(leafletPopup)) leafletPopup.update();
   }
 
   async function handleSelectionChange(station: Station) {
@@ -373,6 +386,8 @@
       autoClose: false,
       closeOnClick: true,
       maxWidth: 360,
+      // 위 오버레이(170px)·아래 여백(60px)을 빼고 화면에 다 들어오게, 넘치면 팝업 안에서 스크롤
+      maxHeight: popupMaxHeight(),
       minWidth: 320,
       className: 'station-popup',
       // 팝업 꼬리가 점을 덮지 않게 점 위쪽에서 열기

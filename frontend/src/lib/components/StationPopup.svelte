@@ -5,6 +5,9 @@
   import { createEventDispatcher } from 'svelte';
   import TideCurve from './TideCurve.svelte';
   import WeatherBlock from './WeatherBlock.svelte';
+  import FishIndex from './FishIndex.svelte';
+  import { biteWindows, speciesId } from '$lib/fishing';
+  import { sunTimes } from '$lib/sun';
 
   export let station: Station;
   export let tide: TideResponse | null = null;
@@ -43,6 +46,8 @@
   $: lunar = getLunarInfo(dateObj, station.region);
   $: dateLabel = `${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 (${['일','월','화','수','목','금','토'][dateObj.getDay()]})`;
   $: seaPartingSpot = findSeaPartingSpot(station.code);
+  $: sun = sunTimes(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate(), station.lat, station.lon);
+  $: bite = tide ? biteWindows(tide.events, $speciesId, sun) : null;
   $: lowestLow = (tide?.events ?? [])
     .filter((e) => e.kind === 'low')
     .reduce<TideEvent | null>(
@@ -100,9 +105,18 @@
       <WeatherBlock {conditions} liveTag={!isToday(selectedDate)} />
     {/if}
 
+    <!-- 출조 지수 (어종별 경험 기준) -->
+    <FishIndex
+      month={dateObj.getMonth() + 1}
+      region={station.region}
+      tier={lunar.tier}
+      {conditions}
+      basis={!conditions ? '날씨 정보 없이 계산' : conditions.source === 'live' ? '지금 날씨 기준' : '12시 날씨 기준'}
+    />
+
     <!-- 만조/간조 -->
     {#if tide}
-      <TideCurve events={tide.events} isToday={isToday(selectedDate)} />
+      <TideCurve events={tide.events} isToday={isToday(selectedDate)} {bite} {sun} />
       <ul class="events">
         {#each tide.events as e}
           <li>

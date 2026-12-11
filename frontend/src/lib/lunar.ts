@@ -9,10 +9,12 @@ export interface LunarInfo {
   isFishingPrime: boolean; // 보름·그믐 ±2일 (사리 큰물)
   badgeColor: string;
   system: TideSystem;
+  /** 물살 세기 구분: 사리 > 어깨 > 중간 > 조금·무시 */
+  tier: Tier | null;
 }
 
 export type TideSystem = '7물때식' | '8물때식';
-type Tier = 'sari' | 'shoulder' | 'jogeum' | 'mushi' | 'normal';
+export type Tier = 'sari' | 'shoulder' | 'jogeum' | 'mushi' | 'normal';
 
 const lunarFmt = new Intl.DateTimeFormat('en-u-ca-chinese', { day: 'numeric' });
 
@@ -80,7 +82,7 @@ const TIER_COLOR: Record<Tier, string> = {
 export function tideClass(lunarD: number, region: Region = '서해'): LunarInfo {
   const system = REGION_SYSTEM[region];
   if (!lunarD) {
-    return { day: 0, mul: '', isFishingPrime: false, badgeColor: '', system };
+    return { day: 0, mul: '', isFishingPrime: false, badgeColor: '', system, tier: null };
   }
   const idx = (lunarD - 1) % 15;
   const table = system === '7물때식' ? TABLE_7 : TABLE_8;
@@ -91,6 +93,7 @@ export function tideClass(lunarD: number, region: Region = '서해'): LunarInfo 
     isFishingPrime: m.tier === 'sari',
     badgeColor: TIER_COLOR[m.tier],
     system,
+    tier: m.tier,
   };
 }
 

@@ -5,6 +5,8 @@
   import type { Conditions, Station } from '$lib/api';
   import { fetchConditionsAt, regionColor } from '$lib/api';
   import WeatherBlock from './WeatherBlock.svelte';
+  import FishIndex from './FishIndex.svelte';
+  import { getLunarInfo } from '$lib/lunar';
 
   export let lat: number;
   export let lon: number;
@@ -42,6 +44,9 @@
     landByAddress ||
     (conditions != null && conditions.sea_temperature == null && conditions.wave_height == null);
 
+  const today = new Date();
+  $: lunarTier = nearest ? getLunarInfo(today, nearest.s.region).tier : null;
+
   const fmt = (v: number, pos: string, neg: string) => `${v >= 0 ? pos : neg}${Math.abs(v).toFixed(2)}°`;
 
   onMount(async () => {
@@ -76,6 +81,14 @@
     <WeatherBlock {conditions} showSea={!onLand} />
     {#if onLand}
       <p class="note">육지라 수온·파고는 보여 주지 않습니다.</p>
+    {:else}
+      <FishIndex
+        month={today.getMonth() + 1}
+        region={nearest?.s.region ?? null}
+        tier={lunarTier}
+        {conditions}
+        basis="지금 날씨 · 물때는 가장 가까운 관측소 해역 기준"
+      />
     {/if}
   {/if}
 

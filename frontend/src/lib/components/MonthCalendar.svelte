@@ -2,6 +2,7 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import type { Station, TideResponse, TideEvent, Conditions } from '$lib/api';
   import { tideClass, lunarDay, REGION_SYSTEM } from '$lib/lunar';
+  import { ALL_ID, GRADE_LABEL, SPECIES, assess, findSpecies, speciesId, type Grade } from '$lib/fishing';
 
   export let station: Station;
   export let selectedDate: string; // YYYYMMDD — 시작 월 결정
@@ -183,9 +184,25 @@
     return out;
   })();
 
+  // 날짜별 출조 지수 (그날 12시 날씨 + 물때 + 시즌). 날씨가 아직 없으면 물때·시즌만으로
+  function gradeOf(cell: Cell, sid: string): Grade {
+    return assess({
+      speciesId: sid,
+      month: cell.date.getMonth() + 1,
+      region: station.region,
+      tier: tideClass(lunarDay(cell.date), station.region).tier,
+      conditions: cell.conditions
+    }).grade;
+  }
+  $: goodDays = cells
+    .filter((c) => c.inMonth && gradeOf(c, $speciesId) === 'good')
+    .map((c) => c.date.getDate());
+  $: spName = findSpecies($speciesId)?.name ?? null;
+
   function cellLabel(cell: Cell, mul: string, ll: TideEvent | null): string {
     const d = cell.date;
     let t = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
+    t += `, 출조 지수 ${GRADE_LABEL[gradeOf(cell, $speciesId)]}`;
     if (mul) t += `, ${mul}`;
     if (ll) t += `, 간조 ${ll.time} ${ll.level_cm}cm`;
     if (cell.conditions?.weather_label) t += `, ${cell.conditions.weather_label}`;
@@ -226,6 +243,18 @@
     {#if sariRanges.length}
       <span><b class="sari">사리</b> {sariRanges.join(', ')}</span>
     {/if}
+    <span class="fish-pick">
+      <label>
+        <b class="good">🎣 출조 좋은 날</b>
+        <select bind:value={$speciesId} aria-label="어종">
+          <option value={ALL_ID}>어종 전체</option>
+          {#each SPECIES as s}
+            <option value={s.id}>{s.name}</option>
+          {/each}
+        </select>
+      </label>
+      {goodDays.length ? goodDays.map((d) => `${d}일`).join(', ') : '없음'}
+    </span>
   </div>
 
   <div class="dow-row" aria-hidden="true">
@@ -258,6 +287,10 @@
       >
         <div class="row1">
           <span class="day">{cell.date.getDate()}</span>
+          {#if cell.inMonth}
+            {@const g = gradeOf(cell, $speciesId)}
+            <span class="fdot {g}" title="출조 지수 {GRADE_LABEL[g]}" aria-hidden="true"></span>
+          {/if}
           {#if cell.inMonth && cell.conditions?.weather_emoji}
             <span class="wx" title={cell.conditions.weather_label}>{cell.conditions.weather_emoji}</span>
           {/if}
@@ -298,6 +331,10 @@
       <span><i style="background:#1E88E5"></i>조금</span>
     {/if}
     <span><i class="bar"></i>조차(물 높낮이 차이)</span>
+    <span class="fish-legend">
+      출조 지수{spName ? `(${spName})` : ''}
+      <i class="fdot good"></i>좋음 <i class="fdot fair"></i>보통 <i class="fdot poor"></i>별로 <i class="fdot danger"></i>주의
+    </span>
     <span class="region-note">
       시간·cm = 가장 낮은 간조 ·
       {#if station.region === '동해'}
@@ -496,6 +533,35 @@
   .cell.sun .day { color: #E53935; }
   .cell.sat .day { color: #1E88E5; }
   .wx { font-size: 14px; line-height: 1; }
+  .fdot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: #b0bec5;
+  }
+  .fdot.good { background: #2e7d32; }
+  .fdot.fair { background: #f9a825; }
+  .fdot.poor { background: #b0bec5; }
+  .fdot.danger { background: #c62828; }
+  .row1 .fdot { margin-left: 3px; margin-right: auto; }
+  .fish-pick { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fish-pick label { display: inline-flex; align-items: center; gap: 4px; }
+  .summary b.good { color: #2e7d32; }
+  .fish-pick select {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #003d5c;
+    min-height: 28px;
+    padding: 1px 4px;
+    border: 1px solid #b0bec5;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .fish-legend { display: inline-flex; align-items: center; gap: 3px; }
+  footer.legend .fish-legend i.fdot { width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; }
 
   .phase {
     display: flex;
