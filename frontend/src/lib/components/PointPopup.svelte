@@ -1,0 +1,162 @@
+<script lang="ts">
+  // 지도 아무 곳을 눌렀을 때의 날씨·바다 정보. 물때는 관측소에만 있으므로
+  // 가장 가까운 관측소와 거리를 보여 주고 [물때 보기]로 이어 준다.
+  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import type { Conditions, Station } from '$lib/api';
+  import { fetchConditionsAt, regionColor } from '$lib/api';
+  import WeatherBlock from './WeatherBlock.svelte';
+
+  export let lat: number;
+  export let lon: number;
+  export let stations: Station[] = [];
+  /** 하단 시트 안에서는 폭을 화면에 맞춘다. */
+  export let fluid = false;
+
+  const dispatch = createEventDispatcher<{ pickStation: Station; loaded: undefined }>();
+
+  let conditions: Conditions | null = null;
+  let loading = true;
+  let error: string | null = null;
+
+  // 두 지점 사이 거리 (km, 하버사인)
+  function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
+    const R = 6371;
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const dLat = toRad(bLat - aLat);
+    const dLon = toRad(bLon - aLon);
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  $: nearest = stations.length
+    ? stations
+        .map((s) => ({ s, km: distanceKm(lat, lon, s.lat, s.lon) }))
+        .reduce((a, b) => (b.km < a.km ? b : a))
+    : null;
+  $: onLand = conditions != null && conditions.sea_temperature == null && conditions.wave_height == null;
+
+  const fmt = (v: number, pos: string, neg: string) => `${v >= 0 ? pos : neg}${Math.abs(v).toFixed(2)}°`;
+
+  onMount(async () => {
+    try {
+      conditions = (await fetchConditionsAt(lat, lon)).conditions;
+    } catch (e: any) {
+      error = '날씨 정보를 불러오지 못했습니다.';
+    } finally {
+      loading = false;
+      // 내용이 커졌으니 팝업 위치를 다시 맞추게 알린다 (화면 밖·버튼 줄 아래로 가려지지 않게)
+      await tick();
+      dispatch('loaded');
+    }
+  });
+</script>
+
+<div class="popup" class:fluid>
+  <header>
+    <h3>선택한 지점</h3>
+    <span class="coord">{fmt(lat, '북위 ', '남위 ')} · {fmt(lon, '동경 ', '서경 ')}</span>
+  </header>
+
+  {#if loading}
+    <div class="state" role="status">날씨 불러오는 중…</div>
+  {:else if error}
+    <div class="state error" role="alert">{error}</div>
+  {:else if conditions}
+    <div class="now-tag">지금 기준</div>
+    <WeatherBlock {conditions} />
+    {#if onLand}
+      <p class="note">바다가 아니라 수온·파고 정보는 없습니다.</p>
+    {/if}
+  {/if}
+
+  {#if nearest}
+    <div class="nearest">
+      <div>
+        <div class="near-label">가장 가까운 관측소</div>
+        <div class="near-name">
+          <span class="dot" style="background: {regionColor(nearest.s.region)}"></span>
+          {nearest.s.name}
+          <span class="km">{nearest.km < 10 ? nearest.km.toFixed(1) : Math.round(nearest.km)}km</span>
+        </div>
+      </div>
+      <button class="tide-btn" on:click={() => dispatch('pickStation', nearest.s)}>물때 보기</button>
+    </div>
+  {/if}
+
+  <p class="source">Open-Meteo 격자 예보값(약 10km 단위)이라 해안 가까이는 실제와 다를 수 있습니다. 만조·간조는 관측소에서만 볼 수 있습니다.</p>
+</div>
+
+<style>
+  .popup {
+    width: 300px;
+    max-width: 100%;
+    padding: 4px;
+    font-family: inherit;
+  }
+  .popup.fluid { width: auto; }
+  .popup.fluid header { padding-right: 44px; }
+  header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 4px 10px;
+    border-bottom: 1px solid #f0f0f0;
+    margin-bottom: 10px;
+  }
+  h3 { margin: 0; font-size: 17px; color: #003D5C; }
+  .coord { font-size: 11px; color: #778; font-variant-numeric: tabular-nums; }
+  .now-tag {
+    font-size: 10px;
+    font-weight: 600;
+    color: #2E7D32;
+    margin: 0 0 4px 2px;
+  }
+  .state { padding: 18px 0; text-align: center; color: #888; font-size: 13px; }
+  .state.error { color: #d32f2f; }
+  .note {
+    margin: 0 0 8px;
+    font-size: 11px;
+    color: #8D6E00;
+    background: #FFF8E1;
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
+  .nearest {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #f4f7fa;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .near-label { font-size: 10px; color: #778; }
+  .near-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #003D5C;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .km { font-size: 11px; font-weight: 500; color: #667; }
+  .tide-btn {
+    flex: none;
+    min-height: 36px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 18px;
+    background: linear-gradient(90deg, #003D5C 0%, #0077BE 100%);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .tide-btn:focus-visible { outline: 2px solid #FFB800; outline-offset: 2px; }
+  .source { margin: 0; font-size: 10px; color: #99a; line-height: 1.4; }
+</style>

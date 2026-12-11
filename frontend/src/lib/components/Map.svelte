@@ -5,6 +5,7 @@
   import StationPopup from './StationPopup.svelte';
   import BottomSheet from './BottomSheet.svelte';
   import WindLayer from './WindLayer.svelte';
+  import PointPopup from './PointPopup.svelte';
   import type { WindGrid } from '$lib/api';
 
   export let stations: Station[] = [];
@@ -59,7 +60,14 @@
     }
   }
   let popupEl: HTMLDivElement;        // Svelte 컴포넌트가 마운트되는 컨테이너
-  let popupComponent: StationPopup | null = null;
+  // 관측소 팝업(StationPopup) 또는 지점 팝업(PointPopup)
+  let popupComponent: any = null;
+  let popupMode: 'station' | 'point' | null = null;
+  // 지도 아무 곳을 눌렀을 때의 핀
+  let pointMarker: any = null;
+  // 첫 번째 누르기는 열린 팝업·시트를 닫는 데만 쓴다
+  let hadOpenOnPress = false;
+  let lastPopupClose = 0;
   let leafletPopup: any = null;
 
   // 휴대폰(좁은 화면)에서는 지도 위 팝업 대신 하단 시트로 연다
@@ -73,6 +81,71 @@
     sheetOpen = false;
     popupComponent?.$destroy();
     popupComponent = null;
+    if (popupMode === 'point') clearPoint();
+    popupMode = null;
+  }
+
+  function clearPoint() {
+    pointMarker?.remove();
+    pointMarker = null;
+  }
+
+  async function openPoint(lat: number, lon: number) {
+    clearPoint();
+    popupComponent?.$destroy();
+    popupComponent = null;
+    selectedCode = null;
+    restyleMarkers();
+    pointMarker = L.circleMarker([lat, lon], {
+      radius: isMobile ? 6 : 7,
+      color: '#fff',
+      weight: 2.5,
+      fillColor: '#003D5C',
+      fillOpacity: 1,
+      interactive: false
+    }).addTo(map);
+
+    if (isMobile) {
+      map.closePopup();
+      sheetOpen = true;
+      await tick();
+      // 시트가 화면 아래를 덮으므로 핀을 시트 위 지도의 가운데로
+      const px = map.latLngToContainerPoint([lat, lon]);
+      const targetY = (mapEl.clientHeight * (1 - SHEET_RATIO)) / 2;
+      map.panBy([0, px.y - targetY], { animate: true, duration: 0.4 });
+    }
+    popupEl = document.createElement('div');
+    popupComponent = new PointPopup({
+      target: isMobile ? sheetBody : popupEl,
+      props: { lat, lon, stations, fluid: isMobile }
+    });
+    popupMode = 'point';
+    popupComponent.$on('pickStation', (e: CustomEvent<Station>) => {
+      clearPoint();
+      // 클릭 처리가 끝난 뒤에 연다. 같은 클릭 안에서 열면 지도가 그 클릭을
+      // '팝업 바깥 누름'으로 받아 새 관측소 팝업을 바로 닫는다.
+      const station = e.detail;
+      setTimeout(() => dispatch('select', station), 0);
+    });
+    popupComponent.$on('loaded', () => {
+      // 날씨가 들어와 팝업이 커지면 다시 배치하고 화면 안으로 옮긴다
+      if (!isMobile && leafletPopup && map.hasLayer(leafletPopup)) leafletPopup.update();
+    });
+    if (isMobile) return;
+    leafletPopup = L.popup({
+      closeButton: true,
+      autoClose: false,
+      closeOnClick: true,
+      maxWidth: 340,
+      minWidth: 300,
+      className: 'station-popup',
+      offset: [0, -6],
+      autoPanPaddingTopLeft: [16, 170],
+      autoPanPaddingBottomRight: [16, 60]
+    })
+      .setLatLng([lat, lon])
+      .setContent(popupEl)
+      .openOn(map);
   }
 
   onMount(async () => {
@@ -148,6 +221,20 @@
     // 팝업 닫힐 때 정리
     map.on('popupclose', () => {
       // selected 해제는 부모가 안 함 — 다시 열 수 있게 유지
+      lastPopupClose = Date.now();
+      if (popupMode === 'point') clearPoint();
+    });
+
+    // 지도 아무 곳 누르기 → 그 지점 날씨. 팝업·시트가 열려 있었으면 닫기만 한다.
+    map.on('preclick', () => {
+      hadOpenOnPress = sheetOpen || (leafletPopup != null && map.hasLayer(leafletPopup));
+    });
+    map.on('click', (e: any) => {
+      if (hadOpenOnPress || Date.now() - lastPopupClose < 300) {
+        if (sheetOpen) closeSheet();
+        return;
+      }
+      openPoint(e.latlng.lat, e.latlng.lng);
     });
 
     renderMarkers();
@@ -184,7 +271,9 @@
         radius: 14,
         stroke: false,
         fillColor: '#000',
-        fillOpacity: 0
+        fillOpacity: 0,
+        // 관측소를 누른 것이 지도 누르기(지점 날씨)로 이어지지 않게
+        bubblingMouseEvents: false
       }).addTo(map);
       // 휴대폰은 누르면 시트에 이름이 나오므로 말풍선을 띄우지 않는다 (남아서 시트와 겹침)
       if (!isMobile) {
@@ -216,7 +305,7 @@
   }
 
   // tide/conditions/selectedDate/loading 변경 시 팝업 컴포넌트 props 업데이트
-  $: if (popupComponent && selected) {
+  $: if (popupComponent && selected && popupMode === 'station') {
     popupComponent.$set({
       station: selected,
       tide,
@@ -241,8 +330,9 @@
     selectedCode = station.code;
     restyleMarkers();
 
-    // 기존 팝업 컴포넌트 destroy
+    // 기존 팝업 컴포넌트 destroy (지점 핀도 지운다)
     popupComponent?.$destroy();
+    clearPoint();
 
     if (isMobile) {
       map.closePopup();
@@ -272,6 +362,7 @@
     popupComponent.$on('openMonth', () => {
       dispatch('openMonth');
     });
+    popupMode = 'station';
 
     if (isMobile) return;
 

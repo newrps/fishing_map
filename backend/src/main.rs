@@ -1,6 +1,6 @@
 use anyhow::Context;
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Json},
     routing::get,
@@ -13,6 +13,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 mod conditions;
+mod point;
 mod stations;
 mod wind;
 
@@ -20,6 +21,7 @@ mod wind;
 struct AppState {
     http: reqwest::Client,
     wind: Arc<wind::WindCache>,
+    points: Arc<point::PointCache>,
     service_key: String,
 }
 
@@ -111,6 +113,7 @@ async fn main() -> anyhow::Result<()> {
             .timeout(std::time::Duration::from_secs(10))
             .build()?,
         wind: Arc::new(wind::WindCache::default()),
+        points: Arc::new(point::PointCache::default()),
         service_key,
     });
 
@@ -127,6 +130,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/conditions/:code", get(conditions_for_station))
         .route("/api/conditions/:code/:date", get(conditions_for_date))
         .route("/api/wind-grid", get(wind_grid))
+        .route("/api/conditions-at", get(conditions_at))
         .with_state(state)
         .layer(cors)
         .layer(TraceLayer::new_for_http());
@@ -178,6 +182,28 @@ async fn conditions_for_station(
     let station = stations::find(&code)
         .ok_or_else(|| ApiError::bad_request(format!("unknown station code: {code}")))?;
     conditions::fetch(&state.http, station.lat, station.lon, None)
+        .await
+        .map(Json)
+        .map_err(|e| ApiError::upstream(format!("Open-Meteo failed: {e}")))
+}
+
+#[derive(Deserialize)]
+struct PointQuery {
+    lat: f64,
+    lon: f64,
+}
+
+/// 지도 아무 곳의 지금 날씨·바다 정보 (0.1° 칸 단위로 30분 캐시)
+async fn conditions_at(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<PointQuery>,
+) -> Result<Json<point::PointConditions>, ApiError> {
+    if !point::in_range(q.lat, q.lon) {
+        return Err(ApiError::bad_request("lat/lon outside Korean waters"));
+    }
+    state
+        .points
+        .get(&state.http, q.lat, q.lon)
         .await
         .map(Json)
         .map_err(|e| ApiError::upstream(format!("Open-Meteo failed: {e}")))

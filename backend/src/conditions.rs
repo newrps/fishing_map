@@ -1,7 +1,7 @@
 use chrono::{Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Conditions {
     // 날씨
     pub temperature: Option<f64>,        // °C

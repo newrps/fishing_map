@@ -56,6 +56,16 @@ export interface WindGrid {
   time: string;
 }
 
+/** 지도 아무 곳의 지금 날씨·바다 정보 (서버가 0.1° 칸으로 반올림) */
+export async function fetchConditionsAt(
+  lat: number,
+  lon: number
+): Promise<{ lat: number; lon: number; conditions: Conditions }> {
+  const res = await fetch(`${BASE}/conditions-at?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
+  if (!res.ok) throw new Error(`conditions-at: ${res.status}`);
+  return res.json();
+}
+
 export async function fetchWindGrid(): Promise<WindGrid> {
   const res = await fetch(`${BASE}/wind-grid`);
   if (!res.ok) throw new Error(`wind: ${res.status}`);
