@@ -16,12 +16,14 @@ mod conditions;
 mod place;
 mod point;
 mod stations;
+mod sea;
 mod wind;
 
 #[derive(Clone)]
 struct AppState {
     http: reqwest::Client,
     wind: Arc<wind::WindCache>,
+    sea: Arc<sea::SeaCache>,
     points: Arc<point::PointCache>,
     places: Arc<place::PlaceLookup>,
     service_key: String,
@@ -115,6 +117,7 @@ async fn main() -> anyhow::Result<()> {
             .timeout(std::time::Duration::from_secs(10))
             .build()?,
         wind: Arc::new(wind::WindCache::default()),
+        sea: Arc::new(sea::SeaCache::default()),
         points: Arc::new(point::PointCache::default()),
         // V-WORLD 주소 찾기 (지점 이름). 키가 없으면 이름 없이 동작
         places: Arc::new(place::PlaceLookup::new(
@@ -137,6 +140,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/conditions/:code", get(conditions_for_station))
         .route("/api/conditions/:code/:date", get(conditions_for_date))
         .route("/api/wind-grid", get(wind_grid))
+        .route("/api/sea-grid", get(sea_grid))
         .route("/api/conditions-at", get(conditions_at))
         .with_state(state)
         .layer(cors)
@@ -231,6 +235,16 @@ async fn conditions_at(
         on_land: place.on_land,
         conditions: w.conditions,
     }))
+}
+
+/// 바다 칸 격자의 수온·파고 (3시간 캐시, 육지 칸은 null)
+async fn sea_grid(State(state): State<Arc<AppState>>) -> Result<Json<sea::SeaGrid>, ApiError> {
+    state
+        .sea
+        .get(&state.http)
+        .await
+        .map(Json)
+        .map_err(|e| ApiError::upstream(format!("Open-Meteo marine failed: {e}")))
 }
 
 async fn wind_grid(State(state): State<Arc<AppState>>) -> Result<Json<wind::WindGrid>, ApiError> {

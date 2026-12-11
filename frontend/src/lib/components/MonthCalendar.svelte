@@ -2,7 +2,7 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import type { Station, TideResponse, TideEvent, Conditions } from '$lib/api';
   import { tideClass, lunarDay, REGION_SYSTEM } from '$lib/lunar';
-  import { ALL_ID, GRADE_LABEL, SPECIES, assess, findSpecies, speciesId, type Grade } from '$lib/fishing';
+  import { GRADE_LABEL, assess, findSpecies, speciesId, type Grade } from '$lib/fishing';
 
   export let station: Station;
   export let selectedDate: string; // YYYYMMDD — 시작 월 결정
@@ -244,15 +244,7 @@
       <span><b class="sari">사리</b> {sariRanges.join(', ')}</span>
     {/if}
     <span class="fish-pick">
-      <label>
-        <b class="good">🎣 출조 좋은 날</b>
-        <select bind:value={$speciesId} aria-label="어종">
-          <option value={ALL_ID}>어종 전체</option>
-          {#each SPECIES as s}
-            <option value={s.id}>{s.name}</option>
-          {/each}
-        </select>
-      </label>
+      <b class="good">🎣 {spName ?? '어종 전체'} 출조 좋은 날</b>
       {goodDays.length ? goodDays.map((d) => `${d}일`).join(', ') : '없음'}
     </span>
   </div>
@@ -547,19 +539,7 @@
   .fdot.danger { background: #c62828; }
   .row1 .fdot { margin-left: 3px; margin-right: auto; }
   .fish-pick { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .fish-pick label { display: inline-flex; align-items: center; gap: 4px; }
   .summary b.good { color: #2e7d32; }
-  .fish-pick select {
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    color: #003d5c;
-    min-height: 28px;
-    padding: 1px 4px;
-    border: 1px solid #b0bec5;
-    border-radius: 8px;
-    background: #fff;
-  }
   .fish-legend { display: inline-flex; align-items: center; gap: 3px; }
   footer.legend .fish-legend i.fdot { width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; }
 

@@ -84,6 +84,8 @@ export interface Reason {
 }
 export interface Assessment {
   grade: Grade;
+  /** 순위 매기기용 점수 (높을수록 좋음) */
+  score: number;
   reasons: Reason[];
 }
 
@@ -222,7 +224,7 @@ export function assess(opts: {
   // 날씨를 모르는 먼 날짜는 좋음이 될 수 없다
   else if (sp) grade = score >= 6 ? 'good' : score >= 1 ? 'fair' : 'poor';
   else grade = score >= 2 ? 'good' : score >= 0 ? 'fair' : 'poor';
-  return { grade, reasons };
+  return { grade, score: danger ? -99 : score, reasons };
 }
 
 // ── 입질 시간대 ────────────────────────────────────────────────
@@ -322,3 +324,18 @@ export function biteWindows(
     basis: `${label[pref]} + ${tideLabel}`
   };
 }
+
+/** 그 달이 제철인 어종이 먼저 오도록 정렬 (같은 무리 안에서는 원래 순서) */
+export function speciesByMonth(month: number): { inSeason: Species[]; others: Species[] } {
+  return {
+    inSeason: SPECIES.filter((s) => s.peak.includes(month)),
+    others: SPECIES.filter((s) => !s.peak.includes(month))
+  };
+}
+
+export const GRADE_COLOR: Record<Grade, string> = {
+  good: '#2E7D32',
+  fair: '#F9A825',
+  poor: '#90A4AE',
+  danger: '#C62828'
+};

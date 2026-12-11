@@ -6,7 +6,10 @@
   import BottomSheet from './BottomSheet.svelte';
   import WindLayer from './WindLayer.svelte';
   import PointPopup from './PointPopup.svelte';
-  import type { WindGrid } from '$lib/api';
+  import type { WindGrid, Region } from '$lib/api';
+  import FishAreaLayer from './FishAreaLayer.svelte';
+  import { GRADE_COLOR, GRADE_LABEL, type Assessment } from '$lib/fishing';
+  import type { SeaGrid } from '$lib/seamap';
 
   export let stations: Station[] = [];
   export let selected: Station | null = null;
@@ -19,6 +22,13 @@
   export let flyTarget: { lat: number; lon: number; zoom: number; ts: number } | null = null;
   /** 바람 흐름 애니메이션 켜기 */
   export let showWind = false;
+  /** 어종을 고르면: 바다 칸 영역 색, 관측소별 출조 지수, 그 어종의 주 해역 */
+  export let fishGrid: SeaGrid | null = null;
+  export let fishCells: (Assessment | null)[] | null = null;
+  export let stationGrades: Record<string, Assessment> | null = null;
+  export let speciesRegions: Region[] | null = null;
+  /** 이 범위가 다 보이게 지도 맞추기 */
+  export let fitTarget: { bounds: [[number, number], [number, number]]; ts: number } | null = null;
   let mapReady = false;
 
   const dispatch = createEventDispatcher<{
@@ -49,16 +59,26 @@
     return isMobile ? 1.5 : 2;
   }
   const SELECTED_RING = '#003D5C';
+  // 어종을 고르면 점 색 = 그 관측소의 오늘 출조 지수, 주 해역이 아니면 흐리게
+  function markerFill(s: Station): { fillColor: string; fillOpacity: number } {
+    const a = stationGrades?.[s.code];
+    const color = stationGrades ? (a ? GRADE_COLOR[a.grade] : '#B0BEC5') : regionColor(s.region);
+    const off = speciesRegions != null && !speciesRegions.includes(s.region);
+    return { fillColor: color, fillOpacity: off ? 0.35 : 0.95 };
+  }
   function restyleMarkers() {
     if (!map) return;
     const z = map.getZoom();
-    for (const [code, m] of Object.entries(markersByCode)) {
-      const sel = code === selectedCode;
+    for (const s of stations) {
+      const m = markersByCode[s.code];
+      if (!m) continue;
+      const sel = s.code === selectedCode;
       m.setRadius(markerRadius(z, sel));
-      m.setStyle({ weight: markerWeight(sel), color: sel ? SELECTED_RING : '#fff' });
+      m.setStyle({ weight: markerWeight(sel), color: sel ? SELECTED_RING : '#fff', ...markerFill(s) });
       if (sel) m.bringToFront();
     }
   }
+  $: if (map) stationGrades, speciesRegions, restyleMarkers();
   let popupEl: HTMLDivElement;        // Svelte 컴포넌트가 마운트되는 컨테이너
   function popupMaxHeight(): number {
     return Math.max(320, (map?.getSize().y ?? 800) - 250);
@@ -265,10 +285,9 @@
       const sel = s.code === selectedCode;
       const marker = L.circleMarker([s.lat, s.lon], {
         radius: markerRadius(z, sel),
-        fillColor: regionColor(s.region),
+        ...markerFill(s),
         color: sel ? SELECTED_RING : '#fff',
         weight: markerWeight(sel),
-        fillOpacity: 0.95,
         interactive: false
       }).addTo(map);
 
@@ -283,7 +302,10 @@
       }).addTo(map);
       // 휴대폰은 누르면 시트에 이름이 나오므로 말풍선을 띄우지 않는다 (남아서 시트와 겹침)
       if (!isMobile) {
-        hit.bindTooltip(`${s.name} (${s.region})`, {
+        hit.bindTooltip(() => {
+          const a = stationGrades?.[s.code];
+          return a ? `${s.name} (${s.region}) · 출조 지수 ${GRADE_LABEL[a.grade]}` : `${s.name} (${s.region})`;
+        }, {
           direction: 'top',
           offset: [0, -8]
         });
@@ -297,6 +319,17 @@
 
   // 마커 데이터 변경 시 재렌더
   $: if (map && stations.length) renderMarkers();
+
+  let lastFitTs = 0;
+  $: if (map && fitTarget && fitTarget.ts !== lastFitTs) {
+    lastFitTs = fitTarget.ts;
+    // 위쪽 버튼 줄과 아래 범례에 가리지 않게 여백
+    map.flyToBounds(fitTarget.bounds, {
+      paddingTopLeft: [16, isMobile ? 150 : 190],
+      paddingBottomRight: [16, isMobile ? 90 : 60],
+      duration: 0.8
+    });
+  }
 
   // flyTarget 변경 시 카메라 이동
   let lastFlyTs = 0;
@@ -402,6 +435,10 @@
 </script>
 
 <div class="map" bind:this={mapEl}></div>
+
+{#if mapReady && fishGrid && fishCells}
+  <FishAreaLayer {map} {L} grid={fishGrid} cells={fishCells} />
+{/if}
 
 {#if mapReady && showWind}
   <WindLayer

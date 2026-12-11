@@ -2,8 +2,10 @@
   import { onMount } from 'svelte';
   import Map from '$lib/components/Map.svelte';
   import MonthCalendar from '$lib/components/MonthCalendar.svelte';
-  import { fetchStations, fetchTide, fetchConditions, regionColor } from '$lib/api';
-  import type { Station, TideResponse, Conditions, Region } from '$lib/api';
+  import { fetchStations, fetchTide, fetchConditions, fetchWindGrid } from '$lib/api';
+  import type { Station, TideResponse, Conditions, WindGrid } from '$lib/api';
+  import { ALL_ID, GRADE_COLOR, findSpecies, speciesByMonth, speciesId } from '$lib/fishing';
+  import { fetchSeaGrid, gradeCells, gradeStations, type SeaGrid } from '$lib/seamap';
 
   let stations: Station[] = [];
   let selected: Station | null = null;
@@ -98,15 +100,71 @@
     }
   }
 
-  // 지역별 카메라 좌표 (각 해역의 중앙 + 적절한 줌)
-  const REGION_VIEWS: Record<Region, { lat: number; lon: number; zoom: number }> = {
-    '서해': { lat: 36.5, lon: 126.2, zoom: 7 },
-    '남해': { lat: 34.7, lon: 127.8, zoom: 8 },
-    '동해': { lat: 37.5, lon: 129.5, zoom: 7 },
-    '제주': { lat: 33.4, lon: 126.5, zoom: 9 }
-  };
-  const REGIONS: Region[] = ['서해', '남해', '동해', '제주'];
-  let flyTarget: { lat: number; lon: number; zoom: number; ts: number } | null = null;
+  // ── 어종 (한 번에 하나만) ─────────────────────────────────────
+  // 버튼은 이번 달 제철 어종을 먼저, 나머지는 뒤에 옅게
+  const thisMonth = new Date().getMonth() + 1;
+  const byMonth = speciesByMonth(thisMonth);
+  $: species = findSpecies($speciesId);
+
+  let fitTarget: { bounds: [[number, number], [number, number]]; ts: number } | null = null;
+  function pickSpecies(id: string) {
+    speciesId.set(id);
+    const sp = findSpecies(id);
+    if (!sp) return;
+    // 그 어종의 주 해역 관측소가 다 보이게 지도를 맞춘다
+    const pts = stations.filter((s) => sp.regions.includes(s.region));
+    if (!pts.length) return;
+    const lats = pts.map((s) => s.lat);
+    const lons = pts.map((s) => s.lon);
+    fitTarget = {
+      bounds: [
+        [Math.min(...lats), Math.min(...lons)],
+        [Math.max(...lats), Math.max(...lons)]
+      ],
+      ts: Date.now()
+    };
+  }
+
+  // 바다 칸 수온·파고(서버 3시간 캐시)와 바람 격자(1시간 캐시). 어종을 골랐을 때만 받는다
+  let seaGrid: SeaGrid | null = null;
+  let windGrid: WindGrid | null = null;
+  let gridLoading = false;
+  let gridError = false;
+  let gridLoadedAt = 0;
+  const GRID_REFRESH_MS = 30 * 60 * 1000;
+  async function loadGrids() {
+    gridLoading = true;
+    gridError = false;
+    try {
+      const [sea, wind] = await Promise.allSettled([fetchSeaGrid(), fetchWindGrid()]);
+      if (sea.status === 'fulfilled') seaGrid = sea.value;
+      else gridError = true;
+      if (wind.status === 'fulfilled') windGrid = wind.value; // 바람이 없어도 수온·파고로 계산
+      gridLoadedAt = Date.now();
+    } finally {
+      gridLoading = false;
+    }
+  }
+  $: if (species && !gridLoading && (!seaGrid || Date.now() - gridLoadedAt > GRID_REFRESH_MS) && !gridError) loadGrids();
+  onMount(() => {
+    const id = setInterval(() => {
+      if (species && Date.now() - gridLoadedAt > GRID_REFRESH_MS) loadGrids();
+    }, 60_000);
+    return () => clearInterval(id);
+  });
+
+  $: fishCells = species && seaGrid ? gradeCells(seaGrid, windGrid, species.id) : null;
+  $: stationGrades = species && seaGrid ? gradeStations(seaGrid, windGrid, stations, species.id) : null;
+  $: goodSpots = stationGrades
+    ? stations
+        .filter((s) => stationGrades![s.code]?.grade === 'good')
+        .sort((a, b) => stationGrades![b.code].score - stationGrades![a.code].score)
+        .slice(0, 5)
+    : [];
+  $: fairCount = stationGrades ? Object.values(stationGrades).filter((a) => a.grade === 'fair').length : 0;
+  function pickSpot(s: Station) {
+    handleSelect(new CustomEvent('select', { detail: s }));
+  }
 
   onMount(async () => {
     try {
@@ -182,11 +240,6 @@
     prefetchAround(code, selectedDate, direction);
   }
 
-  function flyToRegion(r: Region) {
-    const v = REGION_VIEWS[r];
-    flyTarget = { ...v, ts: Date.now() };
-  }
-
   // 바람 흐름: 기본으로 켠다. 사용자가 끄면 이 브라우저에서는 꺼진 상태를 기억한다.
   const WIND_KEY = 'fishing-map:wind';
   let showWind = true;
@@ -231,7 +284,11 @@
     {tide}
     {conditions}
     {selectedDate}
-    {flyTarget}
+    {fitTarget}
+    {fishCells}
+    {stationGrades}
+    fishGrid={species ? seaGrid : null}
+    speciesRegions={species?.regions ?? null}
     loading={loadingTide}
     error={tideError}
     on:select={handleSelect}
@@ -270,18 +327,34 @@
       </svg>
       <h1>Ps물때지도</h1>
     </div>
-    <div class="region-jump">
-      {#each REGIONS as r}
+    <div class="species-bar">
+      <div class="chips" role="radiogroup" aria-label="어종 (하나만 고를 수 있음)">
         <button
-          class="jump-btn"
-          style="--c: {regionColor(r)}"
-          on:click={() => flyToRegion(r)}
-          title="{r}로 이동"
-        >
-          <span class="dot" style="background: {regionColor(r)}"></span>
-          {r}
-        </button>
-      {/each}
+          class="chip"
+          class:on={$speciesId === ALL_ID}
+          role="radio"
+          aria-checked={$speciesId === ALL_ID}
+          on:click={() => pickSpecies(ALL_ID)}>전체</button>
+        <span class="group-label" aria-hidden="true">{thisMonth}월 제철</span>
+        {#each byMonth.inSeason as s}
+          <button
+            class="chip"
+            class:on={$speciesId === s.id}
+            role="radio"
+            aria-checked={$speciesId === s.id}
+            on:click={() => pickSpecies(s.id)}>{s.name}</button>
+        {/each}
+        <span class="sep" aria-hidden="true"></span>
+        {#each byMonth.others as s}
+          <button
+            class="chip off-season"
+            class:on={$speciesId === s.id}
+            role="radio"
+            aria-checked={$speciesId === s.id}
+            title="{thisMonth}월은 제철이 아님"
+            on:click={() => pickSpecies(s.id)}>{s.name}</button>
+        {/each}
+      </div>
       <button
         class="jump-btn wind-btn"
         class:on={showWind}
@@ -295,10 +368,38 @@
         바람
       </button>
     </div>
+    {#if species}
+      <div class="good-spots" aria-live="polite">
+        <b>오늘 {species.name} 좋은 곳</b>
+        {#if gridLoading && !seaGrid}
+          <span class="muted">계산 중…</span>
+        {:else if gridError && !seaGrid}
+          <span class="muted">바다 정보를 불러오지 못했습니다</span>
+        {:else if goodSpots.length}
+          {#each goodSpots as s}
+            <button class="spot" on:click={() => pickSpot(s)}>{s.name}</button>
+          {/each}
+        {:else}
+          <span class="muted">오늘은 없습니다{fairCount ? ` · 보통 ${fairCount}곳` : ''}</span>
+        {/if}
+      </div>
+    {/if}
   </div>
 
+  <div class="overlay bottom-left legends">
+  {#if species && seaGrid}
+    <div class="fish-legend" role="note">
+      <div class="wind-scale">
+        <b>{species.name} 출조 지수</b>
+        <span><i style="background:{GRADE_COLOR.good}"></i>좋음</span>
+        <span><i style="background:{GRADE_COLOR.fair}"></i>보통</span>
+        <span><i style="background:{GRADE_COLOR.danger}"></i>주의</span>
+      </div>
+      <small>칠하지 않은 바다는 별로 · 약 50km 칸 대략값 · {seaGrid.time.slice(11, 16)} 기준</small>
+    </div>
+  {/if}
   {#if showWind}
-    <div class="overlay bottom-left wind-legend" role="note">
+    <div class="wind-legend" role="note">
       {#if windError}
         <span class="wind-err">바람 정보를 불러오지 못했습니다</span>
       {:else}
@@ -312,6 +413,7 @@
       {/if}
     </div>
   {/if}
+  </div>
 
   {#if loadStationsError}
     <div class="overlay bottom-center error-banner">
@@ -352,6 +454,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    align-items: flex-start;
   }
 
   .brand {
@@ -376,16 +479,88 @@
     letter-spacing: -0.5px;
   }
 
-  .region-jump {
+  .species-bar {
     display: flex;
+    align-items: flex-start;
     gap: 6px;
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
     border-radius: 20px;
     padding: 6px;
     box-shadow: 0 2px 12px rgba(0, 61, 92, 0.12);
-    flex-wrap: wrap;
+    max-width: 600px;
   }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+  .chip {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #003d5c;
+    background: transparent;
+    border: 1.5px solid rgba(0, 61, 92, 0.18);
+    border-radius: 14px;
+    padding: 4px 11px;
+    min-height: 32px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: none;
+  }
+  .chip:hover { background: rgba(0, 61, 92, 0.06); }
+  .chip.off-season { color: #607d8b; border-color: rgba(0, 61, 92, 0.1); font-weight: 500; }
+  .chip.on { background: #003d5c; border-color: #003d5c; color: #fff; }
+  .chip:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
+  .group-label { font-size: 10px; font-weight: 700; color: #2e7d32; padding: 0 2px 0 4px; flex: none; }
+  .sep { width: 1px; height: 18px; background: rgba(0, 61, 92, 0.15); margin: 0 3px; flex: none; }
+  .good-spots {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 600px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 16px;
+    padding: 6px 10px;
+    box-shadow: 0 2px 12px rgba(0, 61, 92, 0.12);
+    font-size: 12px;
+    color: #1b5e20;
+  }
+  .good-spots .muted { color: #607d8b; }
+  .spot {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1b5e20;
+    background: #e8f5e9;
+    border: 1px solid #a5d6a7;
+    border-radius: 12px;
+    padding: 3px 10px;
+    min-height: 28px;
+    cursor: pointer;
+  }
+  .spot:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
+  .legends { display: flex; flex-direction: column; gap: 6px; }
+  .fish-legend {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+    padding: 8px 12px;
+    box-shadow: 0 2px 12px rgba(0, 61, 92, 0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    color: #334;
+  }
+  .fish-legend i { height: 10px !important; width: 10px !important; border-radius: 3px !important; opacity: 0.75; }
+  .fish-legend small { color: #778; font-size: 10px; }
   .jump-btn {
     background: transparent;
     border: 1.5px solid transparent;
@@ -408,12 +583,6 @@
   .jump-btn:active {
     transform: scale(0.96);
   }
-  .jump-btn .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    display: inline-block;
-  }
 
   .bottom-right {
     bottom: 16px;
@@ -424,7 +593,7 @@
     left: 16px;
   }
 
-  .wind-btn { border-color: rgba(0, 61, 92, 0.15); }
+  .wind-btn { border-color: rgba(0, 61, 92, 0.15); flex: none; min-height: 32px; }
   .wind-btn.on {
     background: #003D5C;
     color: #fff;
@@ -480,8 +649,20 @@
       top: 8px;
       left: 8px;
       right: 8px;
+      align-items: stretch;
     }
     .brand h1 { font-size: 16px; }
-    .region-jump { font-size: 11px; }
+    /* 휴대폰: 어종 버튼은 한 줄로 두고 옆으로 밀어 넘긴다 */
+    .species-bar { max-width: none; align-items: center; }
+    .chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .good-spots { max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .good-spots b, .spot { flex: none; white-space: nowrap; }
+    .fish-legend small { display: none; }
   }
 </style>
