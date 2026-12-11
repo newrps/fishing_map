@@ -1,4 +1,4 @@
-use chrono::{Local, NaiveDate};
+use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Clone)]
@@ -95,6 +95,15 @@ struct OmMarineHourlyResp {
     hourly: OmMarineHourly,
 }
 
+/// 한국 날짜 (YYYYMMDD). 서버(Docker)가 UTC여도 0~9시 사이에 어제로 잡히지 않게 KST로 계산한다
+pub fn today_kst() -> String {
+    kst_date(Utc::now())
+}
+
+fn kst_date(now: DateTime<Utc>) -> String {
+    (now.naive_utc() + TimeDelta::hours(9)).format("%Y%m%d").to_string()
+}
+
 /// 날짜 None == 오늘 라이브. 날짜 지정 시 오늘이면 라이브, 미래면 예보, 과거면 기록.
 pub async fn fetch(
     http: &reqwest::Client,
@@ -102,7 +111,7 @@ pub async fn fetch(
     lon: f64,
     date: Option<&str>,  // YYYYMMDD
 ) -> anyhow::Result<Conditions> {
-    let today_str = Local::now().format("%Y%m%d").to_string();
+    let today_str = today_kst();
     match date {
         None => fetch_live(http, lat, lon).await,
         Some(d) if d == today_str => fetch_live(http, lat, lon).await,
@@ -287,4 +296,18 @@ fn direction_label(deg: i32) -> String {
     let d = ((deg as f64 + 22.5) / 45.0).floor() as i32 % 8;
     let dirs = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
     dirs[d as usize].to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn korean_date_is_ahead_of_utc_until_9am() {
+        let at = |s: &str| s.parse::<DateTime<Utc>>().unwrap();
+        // UTC 12월 11일 23:37 = 한국 12월 12일 08:37
+        assert_eq!(kst_date(at("2026-12-11T23:37:00Z")), "20261212");
+        assert_eq!(kst_date(at("2026-12-11T14:59:00Z")), "20261211");
+        assert_eq!(kst_date(at("2026-12-31T15:00:00Z")), "20270101");
+    }
 }

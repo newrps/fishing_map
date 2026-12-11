@@ -6,7 +6,6 @@ use axum::{
     routing::get,
     Router,
 };
-use chrono::Local;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
@@ -175,7 +174,7 @@ async fn tide_today(
     State(state): State<Arc<AppState>>,
     Path(code): Path<String>,
 ) -> Result<Json<TideResponse>, ApiError> {
-    let date = Local::now().format("%Y%m%d").to_string();
+    let date = conditions::today_kst();
     fetch_tide(state, code, date).await.map(Json)
 }
 
