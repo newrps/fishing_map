@@ -5,6 +5,8 @@
   export let conditions: Conditions;
   /** 오늘이 아닌 날짜를 보다가 실시간 값을 보여 줄 때 "현재 (실시간)" 표시 */
   export let liveTag = false;
+  /** 육지에서는 수온·파고 칸을 숨긴다 (바다 예보 격자가 내륙까지 값을 줄 때가 있다) */
+  export let showSea = true;
 
   // 바람: API는 km/h → 바다 예보에서 쓰는 m/s로. 세기 구간과 색은 지도 바람 범례와 같다
   $: windMs = conditions?.wind_speed != null ? conditions.wind_speed / 3.6 : null;
@@ -56,6 +58,7 @@
         <div class="lbl">{conditions.weather_label}</div>
       </div>
     </div>
+    {#if showSea}
     <div class="now-cell tinted" style={tint(sst)}>
       <span class="emo">🌊</span>
       <div>
@@ -63,6 +66,7 @@
         <div class="lbl">수온 {#if sst}<span class="band">{sst.label}</span>{/if}</div>
       </div>
     </div>
+    {/if}
     <div class="now-cell wind tinted" style={tint(band)}>
       <span class="arrow" aria-hidden="true">
         {#if conditions.wind_direction != null}
@@ -83,6 +87,7 @@
         </div>
       </div>
     </div>
+    {#if showSea}
     <div class="now-cell tinted" style={tint(wave)}>
       <span class="emo">〰️</span>
       <div>
@@ -90,6 +95,7 @@
         <div class="lbl">파고 {#if wave}<span class="band">{wave.label}</span>{/if}</div>
       </div>
     </div>
+    {/if}
     <div class="now-meta">
       습도 {conditions.humidity ?? '—'}%
       {#if conditions.source !== 'live'} · 날씨는 12시 기준{/if}

@@ -6,6 +6,8 @@ services:
     restart: unless-stopped
     environment:
       KHOA_SERVICE_KEY: ${KHOA_SERVICE_KEY}
+      # 지도 아무 곳 누르기의 지점 이름("군산", "군산 앞바다")용 V-WORLD 주소 찾기. 화면 빌드와 같은 키
+      VWORLD_KEY: ${VITE_VWORLD_KEY}
       PORT: 8765
       RUST_LOG: ${RUST_LOG:-info}
     expose:

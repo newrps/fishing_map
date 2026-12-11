@@ -60,7 +60,14 @@ export interface WindGrid {
 export async function fetchConditionsAt(
   lat: number,
   lon: number
-): Promise<{ lat: number; lon: number; conditions: Conditions }> {
+): Promise<{
+  lat: number;
+  lon: number;
+  /** "군산", "대전", "군산 앞바다" (못 찾으면 null) */
+  place: string | null;
+  on_land: boolean;
+  conditions: Conditions;
+}> {
   const res = await fetch(`${BASE}/conditions-at?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
   if (!res.ok) throw new Error(`conditions-at: ${res.status}`);
   return res.json();

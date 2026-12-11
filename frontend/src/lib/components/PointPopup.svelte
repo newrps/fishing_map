@@ -15,6 +15,8 @@
   const dispatch = createEventDispatcher<{ pickStation: Station; loaded: undefined }>();
 
   let conditions: Conditions | null = null;
+  let place: string | null = null;
+  let landByAddress = false;
   let loading = true;
   let error: string | null = null;
 
@@ -35,13 +37,19 @@
         .map((s) => ({ s, km: distanceKm(lat, lon, s.lat, s.lon) }))
         .reduce((a, b) => (b.km < a.km ? b : a))
     : null;
-  $: onLand = conditions != null && conditions.sea_temperature == null && conditions.wave_height == null;
+  // 주소가 있으면 육지. 주소를 못 찾았어도 바다 값이 없으면 육지로 본다
+  $: onLand =
+    landByAddress ||
+    (conditions != null && conditions.sea_temperature == null && conditions.wave_height == null);
 
   const fmt = (v: number, pos: string, neg: string) => `${v >= 0 ? pos : neg}${Math.abs(v).toFixed(2)}°`;
 
   onMount(async () => {
     try {
-      conditions = (await fetchConditionsAt(lat, lon)).conditions;
+      const r = await fetchConditionsAt(lat, lon);
+      conditions = r.conditions;
+      place = r.place;
+      landByAddress = r.on_land;
     } catch (e: any) {
       error = '날씨 정보를 불러오지 못했습니다.';
     } finally {
@@ -55,7 +63,7 @@
 
 <div class="popup" class:fluid>
   <header>
-    <h3>선택한 지점</h3>
+    <h3>{place ?? '선택한 지점'}</h3>
     <span class="coord">{fmt(lat, '북위 ', '남위 ')} · {fmt(lon, '동경 ', '서경 ')}</span>
   </header>
 
@@ -65,9 +73,9 @@
     <div class="state error" role="alert">{error}</div>
   {:else if conditions}
     <div class="now-tag">지금 기준</div>
-    <WeatherBlock {conditions} />
+    <WeatherBlock {conditions} showSea={!onLand} />
     {#if onLand}
-      <p class="note">바다가 아니라 수온·파고 정보는 없습니다.</p>
+      <p class="note">육지라 수온·파고는 보여 주지 않습니다.</p>
     {/if}
   {/if}
 

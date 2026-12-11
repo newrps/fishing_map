@@ -13,6 +13,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 mod conditions;
+mod place;
 mod point;
 mod stations;
 mod wind;
@@ -22,6 +23,7 @@ struct AppState {
     http: reqwest::Client,
     wind: Arc<wind::WindCache>,
     points: Arc<point::PointCache>,
+    places: Arc<place::PlaceLookup>,
     service_key: String,
 }
 
@@ -114,6 +116,11 @@ async fn main() -> anyhow::Result<()> {
             .build()?,
         wind: Arc::new(wind::WindCache::default()),
         points: Arc::new(point::PointCache::default()),
+        // V-WORLD 주소 찾기 (지점 이름). 키가 없으면 이름 없이 동작
+        places: Arc::new(place::PlaceLookup::new(
+            std::env::var("VWORLD_KEY").ok(),
+            std::env::var("VWORLD_DOMAIN").unwrap_or_else(|_| "fishing.zam.kr".into()),
+        )),
         service_key,
     });
 
@@ -193,20 +200,37 @@ struct PointQuery {
     lon: f64,
 }
 
-/// 지도 아무 곳의 지금 날씨·바다 정보 (0.1° 칸 단위로 30분 캐시)
+#[derive(Serialize)]
+struct PointResponse {
+    /// 날씨를 조회한(0.1° 칸으로 반올림된) 좌표
+    lat: f64,
+    lon: f64,
+    /// 누른 좌표 그대로의 지점 이름과 육지 여부
+    place: Option<String>,
+    on_land: bool,
+    conditions: conditions::Conditions,
+}
+
+/// 지도 아무 곳의 지금 날씨·바다 정보 (날씨는 0.1° 칸 30분, 이름은 0.01° 칸 하루 캐시)
 async fn conditions_at(
     State(state): State<Arc<AppState>>,
     Query(q): Query<PointQuery>,
-) -> Result<Json<point::PointConditions>, ApiError> {
+) -> Result<Json<PointResponse>, ApiError> {
     if !point::in_range(q.lat, q.lon) {
         return Err(ApiError::bad_request("lat/lon outside Korean waters"));
     }
-    state
-        .points
-        .get(&state.http, q.lat, q.lon)
-        .await
-        .map(Json)
-        .map_err(|e| ApiError::upstream(format!("Open-Meteo failed: {e}")))
+    let (weather, place) = tokio::join!(
+        state.points.get(&state.http, q.lat, q.lon),
+        state.places.place(&state.http, q.lat, q.lon)
+    );
+    let w = weather.map_err(|e| ApiError::upstream(format!("Open-Meteo failed: {e}")))?;
+    Ok(Json(PointResponse {
+        lat: w.lat,
+        lon: w.lon,
+        place: place.name,
+        on_land: place.on_land,
+        conditions: w.conditions,
+    }))
 }
 
 async fn wind_grid(State(state): State<Arc<AppState>>) -> Result<Json<wind::WindGrid>, ApiError> {
