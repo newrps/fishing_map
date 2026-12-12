@@ -583,7 +583,14 @@
 
   <!-- 언어 고르기 (오른쪽 위 지도 종류 버튼 아래) -->
   <details class="overlay lang-pick">
-    <summary aria-label="Language / 언어">🌐 {LANGS.find((l) => l.id === $lang)?.label}</summary>
+    <summary aria-label="Language / 언어">
+      <!-- 이모지(🌐)는 기기마다 높이가 달라 어긋나 보여서 선 아이콘을 쓴다 -->
+      <svg class="globe" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9" fill="none" stroke="currentColor" stroke-width="1.8" />
+      </svg>
+      <span>{LANGS.find((l) => l.id === $lang)?.label}</span>
+    </summary>
     <div class="lang-list" role="radiogroup" aria-label="Language">
       {#each LANGS as l}
         <button
@@ -814,8 +821,15 @@
     font-weight: 600;
     box-shadow: 0 2px 12px var(--c-shadow);
     white-space: nowrap;
+    /* 글자를 버튼 가운데로 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    line-height: 1;
   }
   .lang-pick summary::-webkit-details-marker { display: none; }
+  .lang-pick .globe { width: 15px; height: 15px; flex: none; display: block; }
   .lang-pick summary:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
   .lang-list {
     position: absolute;
