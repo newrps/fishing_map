@@ -91,8 +91,9 @@ html, body {
 
 /* 어두운 화면에서는 일반 지도(타일)만 어둡게 뒤집는다. 위성·다크 지도와 영역·바람 층은 그대로 */
 @media (prefers-color-scheme: dark) {
-  .base-tiles {
-    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
+  /* V-WORLD 일반 지도에 걸린 기존 필터보다 우선해야 해서 !important */
+  .leaflet-layer.base-tiles {
+    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55) !important;
   }
   .leaflet-container { background: #0f171e; }
   /* 지도 종류 버튼의 그림(어두운 선)을 밝게 */
