@@ -305,13 +305,14 @@ async fn fetch_tide(
         .get(&url)
         .send()
         .await
-        .map_err(|e| ApiError::upstream(format!("KHOA request failed: {e}")))?;
+        // URL에 인증키가 들어 있으므로 오류 메시지(응답·로그)에서 URL을 지운다
+        .map_err(|e| ApiError::upstream(format!("KHOA request failed: {}", e.without_url())))?;
 
     let status = resp.status();
     let body = resp
         .text()
         .await
-        .map_err(|e| ApiError::upstream(format!("KHOA body read failed: {e}")))?;
+        .map_err(|e| ApiError::upstream(format!("KHOA body read failed: {}", e.without_url())))?;
 
     if !status.is_success() {
         return Err(ApiError::upstream(format!(

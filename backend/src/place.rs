@@ -134,7 +134,17 @@ impl PlaceLookup {
              &crs=epsg:4326&point={lon},{lat}&format=json&type=parcel&key={key}&domain={}",
             self.domain
         );
-        let r: Resp = http.get(&url).send().await?.error_for_status()?.json().await?;
+        // URL에 V-WORLD 키가 들어 있으므로 오류(로그)에서 URL을 지운다
+        let r: Resp = http
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| e.without_url())?
+            .error_for_status()
+            .map_err(|e| e.without_url())?
+            .json()
+            .await
+            .map_err(|e| e.without_url())?;
         if r.response.status != "OK" {
             return Ok(None);
         }
