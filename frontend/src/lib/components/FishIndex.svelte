@@ -11,8 +11,10 @@
   export let conditions: Conditions | null = null;
   /** 날씨 기준 시각 안내 ("지금 기준", "12시 예보 기준") */
   export let basis = '';
+  /** 지금 발효 중인 기상특보 문구 (오늘일 때만 넘긴다) */
+  export let alerts: string[] = [];
 
-  $: result = assess({ speciesId: $speciesId, month, region, tier, conditions });
+  $: result = assess({ speciesId: $speciesId, month, region, tier, conditions, alerts });
   $: sp = findSpecies($speciesId);
 </script>
 

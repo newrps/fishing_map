@@ -5,6 +5,7 @@
 import type { Conditions, Region, Station, WindGrid } from './api';
 import { assess, type Assessment } from './fishing';
 import { getLunarInfo } from './lunar';
+import { alertText, pointAlerts, stationAlerts, type ZoneInfo } from './warnings';
 
 export interface SeaGrid {
   lat0: number;
@@ -64,18 +65,34 @@ function conditionsAt(sea: SeaGrid, wind: WindGrid | null, k: number, lat: numbe
   };
 }
 
-function assessAt(sea: SeaGrid, wind: WindGrid | null, k: number, lat: number, lon: number, speciesId: string, today: Date, region: Region): Assessment {
+function assessAt(sea: SeaGrid, wind: WindGrid | null, k: number, lat: number, lon: number, speciesId: string, today: Date, region: Region, alerts: ZoneInfo[]): Assessment {
   return assess({
     speciesId,
     month: today.getMonth() + 1,
     region,
     tier: getLunarInfo(today, region).tier,
-    conditions: conditionsAt(sea, wind, k, lat, lon)
+    conditions: conditionsAt(sea, wind, k, lat, lon),
+    alerts: alerts.map(alertText)
   });
 }
 
+/** 특보 구역만 칠할 때 (어종 "전체"): 특보가 걸린 바다 칸만 주의, 나머지는 칠하지 않음 */
+export function warnCells(sea: SeaGrid, zones: ZoneInfo[], stations: Station[]): (Assessment | null)[] {
+  const out: (Assessment | null)[] = [];
+  for (let i = 0; i < sea.nlat; i++) {
+    for (let j = 0; j < sea.nlon; j++) {
+      const k = i * sea.nlon + j;
+      const lat = sea.lat0 + i * sea.step;
+      const lon = sea.lon0 + j * sea.step;
+      const hit = sea.sst[k] != null && pointAlerts(zones, stations, lat, lon).length > 0;
+      out.push(hit ? { grade: 'danger', score: -99, reasons: [] } : null);
+    }
+  }
+  return out;
+}
+
 /** 칸마다 출조 지수 (육지 칸은 null). 순서는 SeaGrid와 같다 */
-export function gradeCells(sea: SeaGrid, wind: WindGrid | null, speciesId: string, today = new Date()): (Assessment | null)[] {
+export function gradeCells(sea: SeaGrid, wind: WindGrid | null, speciesId: string, zones: ZoneInfo[] = [], stations: Station[] = [], today = new Date()): (Assessment | null)[] {
   const out: (Assessment | null)[] = [];
   for (let i = 0; i < sea.nlat; i++) {
     for (let j = 0; j < sea.nlon; j++) {
@@ -86,7 +103,7 @@ export function gradeCells(sea: SeaGrid, wind: WindGrid | null, speciesId: strin
       }
       const lat = sea.lat0 + i * sea.step;
       const lon = sea.lon0 + j * sea.step;
-      out.push(assessAt(sea, wind, k, lat, lon, speciesId, today, regionOf(lat, lon)));
+      out.push(assessAt(sea, wind, k, lat, lon, speciesId, today, regionOf(lat, lon), pointAlerts(zones, stations, lat, lon)));
     }
   }
   return out;
@@ -116,12 +133,12 @@ function nearestSeaCell(sea: SeaGrid, lat: number, lon: number): number | null {
 }
 
 /** 관측소마다 오늘 출조 지수 (가까운 바다 칸 값 사용). 바다 칸을 못 찾으면 빠진다 */
-export function gradeStations(sea: SeaGrid, wind: WindGrid | null, stations: Station[], speciesId: string, today = new Date()): Record<string, Assessment> {
+export function gradeStations(sea: SeaGrid, wind: WindGrid | null, stations: Station[], speciesId: string, zones: ZoneInfo[] = [], today = new Date()): Record<string, Assessment> {
   const out: Record<string, Assessment> = {};
   for (const s of stations) {
     const k = nearestSeaCell(sea, s.lat, s.lon);
     if (k == null) continue;
-    out[s.code] = assessAt(sea, wind, k, s.lat, s.lon, speciesId, today, s.region);
+    out[s.code] = assessAt(sea, wind, k, s.lat, s.lon, speciesId, today, s.region, stationAlerts(zones, s.code));
   }
   return out;
 }

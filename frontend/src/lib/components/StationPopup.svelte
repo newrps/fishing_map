@@ -6,6 +6,8 @@
   import TideCurve from './TideCurve.svelte';
   import WeatherBlock from './WeatherBlock.svelte';
   import FishIndex from './FishIndex.svelte';
+  import AlertBanner from './AlertBanner.svelte';
+  import { alertText, alertZones, stationAlerts } from '$lib/warnings';
   import { biteWindows, speciesId } from '$lib/fishing';
   import { sunTimes } from '$lib/sun';
 
@@ -46,6 +48,8 @@
   $: lunar = getLunarInfo(dateObj, station.region);
   $: dateLabel = `${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 (${['일','월','화','수','목','금','토'][dateObj.getDay()]})`;
   $: seaPartingSpot = findSeaPartingSpot(station.code);
+  // 기상특보는 지금 발효 중인 것만 알 수 있어 오늘에만 적용
+  $: alerts = isToday(selectedDate) ? stationAlerts($alertZones, station.code) : [];
   $: sun = sunTimes(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate(), station.lat, station.lon);
   $: bite = tide ? biteWindows(tide.events, $speciesId, sun) : null;
   $: lowestLow = (tide?.events ?? [])
@@ -95,6 +99,8 @@
     📅 한 달 한눈에 보기
   </button>
 
+  <AlertBanner {alerts} />
+
   {#if loading}
     <div class="state">로딩 중…</div>
   {:else if error}
@@ -111,6 +117,7 @@
       region={station.region}
       tier={lunar.tier}
       {conditions}
+      alerts={alerts.map(alertText)}
       basis={!conditions ? '날씨 정보 없이 계산' : conditions.source === 'live' ? '지금 날씨 기준' : '12시 날씨 기준'}
     />
 

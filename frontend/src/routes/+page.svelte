@@ -5,7 +5,8 @@
   import { fetchStations, fetchTide, fetchConditions, fetchWindGrid } from '$lib/api';
   import type { Station, TideResponse, Conditions, WindGrid } from '$lib/api';
   import { ALL_ID, GRADE_COLOR, findSpecies, speciesByMonth, speciesId } from '$lib/fishing';
-  import { fetchSeaGrid, gradeCells, gradeStations, type SeaGrid } from '$lib/seamap';
+  import { fetchSeaGrid, gradeCells, gradeStations, warnCells, type SeaGrid } from '$lib/seamap';
+  import { alertZones, fetchWarnings, fmtKmaTime, marineZones, stationAlerts, type WarningsResponse } from '$lib/warnings';
 
   let stations: Station[] = [];
   let selected: Station | null = null;
@@ -125,7 +126,32 @@
     };
   }
 
-  // 바다 칸 수온·파고(서버 3시간 캐시)와 바람 격자(1시간 캐시). 어종을 골랐을 때만 받는다
+  // ── 기상특보 (서버 10분 캐시). 바다 특보만 쓴다 ─────────────────
+  let warn: WarningsResponse | null = null;
+  async function loadWarnings() {
+    try {
+      warn = await fetchWarnings();
+    } catch {
+      // 특보를 못 받으면 표시만 하지 않는다 (출조 지수는 바람·파고 기준으로 계속 계산)
+    }
+  }
+  onMount(() => {
+    loadWarnings();
+    const id = setInterval(loadWarnings, 10 * 60 * 1000);
+    return () => clearInterval(id);
+  });
+  $: zones = marineZones(warn);
+  $: alertZones.set(zones);
+  $: warnedCodes = new Set(stations.filter((s) => stationAlerts(zones, s.code).length).map((s) => s.code));
+  $: alertGroups = Object.entries(
+    zones.reduce<Record<string, string[]>>((acc, z) => {
+      (acc[z.kind] ??= []).includes(z.name) || acc[z.kind].push(z.name);
+      return acc;
+    }, {})
+  );
+  $: alertSummary = alertGroups.map(([k, names]) => `${k} ${names.length}곳`).join(' · ');
+
+  // 바다 칸 수온·파고(서버 3시간 캐시)와 바람 격자(1시간 캐시). 어종을 골랐거나 특보가 있을 때만 받는다
   let seaGrid: SeaGrid | null = null;
   let windGrid: WindGrid | null = null;
   let gridLoading = false;
@@ -145,16 +171,23 @@
       gridLoading = false;
     }
   }
-  $: if (species && !gridLoading && (!seaGrid || Date.now() - gridLoadedAt > GRID_REFRESH_MS) && !gridError) loadGrids();
+  $: if ((species || zones.length) && !gridLoading && (!seaGrid || Date.now() - gridLoadedAt > GRID_REFRESH_MS) && !gridError) loadGrids();
   onMount(() => {
     const id = setInterval(() => {
-      if (species && Date.now() - gridLoadedAt > GRID_REFRESH_MS) loadGrids();
+      if ((species || zones.length) && Date.now() - gridLoadedAt > GRID_REFRESH_MS) loadGrids();
     }, 60_000);
     return () => clearInterval(id);
   });
 
-  $: fishCells = species && seaGrid ? gradeCells(seaGrid, windGrid, species.id) : null;
-  $: stationGrades = species && seaGrid ? gradeStations(seaGrid, windGrid, stations, species.id) : null;
+  // 어종을 고르면 출조 지수 영역(특보 포함), "전체"면 특보 구역만 칠한다
+  $: fishCells = !seaGrid
+    ? null
+    : species
+      ? gradeCells(seaGrid, windGrid, species.id, zones, stations)
+      : zones.length
+        ? warnCells(seaGrid, zones, stations)
+        : null;
+  $: stationGrades = species && seaGrid ? gradeStations(seaGrid, windGrid, stations, species.id, zones) : null;
   $: goodSpots = stationGrades
     ? stations
         .filter((s) => stationGrades![s.code]?.grade === 'good')
@@ -309,7 +342,8 @@
     {fitTarget}
     {fishCells}
     {stationGrades}
-    fishGrid={species ? seaGrid : null}
+    fishGrid={fishCells ? seaGrid : null}
+    {warnedCodes}
     speciesRegions={species?.regions ?? null}
     loading={loadingTide}
     error={tideError}
@@ -403,6 +437,23 @@
         바람
       </button>
     </div>
+    {#if species || alertGroups.length}
+    <div class="info-row">
+    {#if alertGroups.length}
+      <details class="alert-pill">
+        <summary>⚠ {alertSummary}</summary>
+        <div class="alert-pop" role="note">
+          {#each alertGroups as [kind, names]}
+            <p><b>{kind}</b> {names.join(', ')}</p>
+          {/each}
+          {#if warn?.note}<p class="note">{warn.note.replace(/^o\s*/, '')}</p>{/if}
+          <small>
+            기상청 {fmtKmaTime(warn?.issued ?? '')} 발표 · 지도의 빨간 구역은 해역 이름으로 대략 맞춘 것입니다.
+            <a href="https://www.weather.go.kr/" target="_blank" rel="noopener noreferrer">기상청 날씨누리</a>
+          </small>
+        </div>
+      </details>
+    {/if}
     {#if species}
       <div class="good-spots" aria-live="polite">
         <b>오늘 {species.name} 좋은 곳</b>
@@ -419,12 +470,21 @@
         {/if}
       </div>
     {/if}
+    </div>
+    {/if}
   </div>
 
   <!-- 범례: 하나의 카드로 합치고 접을 수 있게 (휴대폰은 처음에 접힘) -->
-  {#if (species && seaGrid) || showWind}
+  {#if (species && seaGrid) || (fishCells && alertGroups.length) || showWind}
   <details class="overlay bottom-left legend-card" bind:open={legendOpen}>
     <summary>범례</summary>
+  {#if !species && fishCells && alertGroups.length}
+    <div class="fish-legend" role="note">
+      <div class="wind-scale">
+        <span><i style="background:{GRADE_COLOR.danger}"></i>기상특보 구역 (대략)</span>
+      </div>
+    </div>
+  {/if}
   {#if species && seaGrid}
     <div class="fish-legend" role="note">
       <div class="wind-scale">
@@ -588,6 +648,49 @@
     cursor: pointer;
   }
   .spot:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
+  .info-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: 600px;
+  }
+  .info-row .good-spots { flex: 1; min-width: 0; }
+  .alert-pill { position: relative; flex: none; }
+  .alert-pill summary {
+    list-style: none;
+    cursor: pointer;
+    background: #c62828;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 16px;
+    padding: 7px 12px;
+    min-height: 32px;
+    box-sizing: border-box;
+    box-shadow: 0 2px 12px rgba(198, 40, 40, 0.3);
+    white-space: nowrap;
+  }
+  .alert-pill summary::-webkit-details-marker { display: none; }
+  .alert-pill summary:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
+  .alert-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: min(340px, calc(100vw - 32px));
+    background: #fff;
+    border: 1px solid #ef9a9a;
+    border-left: 4px solid #c62828;
+    border-radius: 10px;
+    padding: 8px 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+    font-size: 12px;
+    color: #7f1d1d;
+    z-index: 2;
+  }
+  .alert-pop p { margin: 0 0 4px; line-height: 1.45; }
+  .alert-pop .note { color: #5d4037; }
+  .alert-pop small { color: #8d6e63; font-size: 10px; line-height: 1.4; display: block; }
+  .alert-pop a { color: #0d47a1; }
   .legend-card {
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
@@ -725,6 +828,7 @@
     }
     .chips::-webkit-scrollbar { display: none; }
     .good-spots { max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .info-row { max-width: none; }
     .good-spots b, .spot { flex: none; white-space: nowrap; }
     .fish-legend small { display: none; }
   }

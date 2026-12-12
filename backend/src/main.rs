@@ -16,6 +16,7 @@ mod place;
 mod point;
 mod stations;
 mod sea;
+mod warn;
 mod wind;
 
 #[derive(Clone)]
@@ -23,6 +24,7 @@ struct AppState {
     http: reqwest::Client,
     wind: Arc<wind::WindCache>,
     sea: Arc<sea::SeaCache>,
+    warns: Arc<warn::WarnCache>,
     points: Arc<point::PointCache>,
     places: Arc<place::PlaceLookup>,
     service_key: String,
@@ -117,6 +119,7 @@ async fn main() -> anyhow::Result<()> {
             .build()?,
         wind: Arc::new(wind::WindCache::default()),
         sea: Arc::new(sea::SeaCache::default()),
+        warns: Arc::new(warn::WarnCache::default()),
         points: Arc::new(point::PointCache::default()),
         // V-WORLD 주소 찾기 (지점 이름). 키가 없으면 이름 없이 동작
         places: Arc::new(place::PlaceLookup::new(
@@ -140,6 +143,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/conditions/:code/:date", get(conditions_for_date))
         .route("/api/wind-grid", get(wind_grid))
         .route("/api/sea-grid", get(sea_grid))
+        .route("/api/warnings", get(warnings))
         .route("/api/conditions-at", get(conditions_at))
         .with_state(state)
         .layer(cors)
@@ -234,6 +238,16 @@ async fn conditions_at(
         on_land: place.on_land,
         conditions: w.conditions,
     }))
+}
+
+/// 기상청 기상특보 현황 (10분 캐시)
+async fn warnings(State(state): State<Arc<AppState>>) -> Result<Json<warn::Warnings>, ApiError> {
+    state
+        .warns
+        .get(&state.http, &state.service_key)
+        .await
+        .map(Json)
+        .map_err(|e| ApiError::upstream(format!("KMA warnings failed: {e}")))
 }
 
 /// 바다 칸 격자의 수온·파고 (3시간 캐시, 육지 칸은 null)

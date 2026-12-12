@@ -141,6 +141,8 @@ export function assess(opts: {
   region: Region | null;
   tier: Tier | null;
   conditions: Conditions | null;
+  /** 지금 발효 중인 기상특보 ("풍랑주의보 · 동해중부안쪽먼바다"). 있으면 무조건 출조 주의 */
+  alerts?: string[];
 }): Assessment {
   const sp = findSpecies(opts.speciesId);
   const c = opts.conditions;
@@ -151,6 +153,12 @@ export function assess(opts: {
     score += pts;
     reasons.push({ text, tone: pts > 0 ? 'good' : pts < 0 ? 'bad' : 'neutral' });
   };
+
+  // 0. 기상특보
+  for (const a of opts.alerts ?? []) {
+    danger = true;
+    reasons.push({ text: `${a} 발효 중`, tone: 'bad' });
+  }
 
   // 1. 안전
   const windMs = c?.wind_speed != null ? r1(c.wind_speed / 3.6) : null;

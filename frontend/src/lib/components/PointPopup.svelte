@@ -6,6 +6,8 @@
   import { fetchConditionsAt, regionColor } from '$lib/api';
   import WeatherBlock from './WeatherBlock.svelte';
   import FishIndex from './FishIndex.svelte';
+  import AlertBanner from './AlertBanner.svelte';
+  import { alertText, alertZones, pointAlerts } from '$lib/warnings';
   import { getLunarInfo } from '$lib/lunar';
 
   export let lat: number;
@@ -45,6 +47,7 @@
     (conditions != null && conditions.sea_temperature == null && conditions.wave_height == null);
 
   const today = new Date();
+  $: alerts = onLand ? [] : pointAlerts($alertZones, stations, lat, lon);
   $: lunarTier = nearest ? getLunarInfo(today, nearest.s.region).tier : null;
 
   const fmt = (v: number, pos: string, neg: string) => `${v >= 0 ? pos : neg}${Math.abs(v).toFixed(2)}°`;
@@ -72,6 +75,8 @@
     <span class="coord">{fmt(lat, '북위 ', '남위 ')} · {fmt(lon, '동경 ', '서경 ')}</span>
   </header>
 
+  <AlertBanner {alerts} />
+
   {#if loading}
     <div class="state" role="status">날씨 불러오는 중…</div>
   {:else if error}
@@ -87,6 +92,7 @@
         region={nearest?.s.region ?? null}
         tier={lunarTier}
         {conditions}
+        alerts={alerts.map(alertText)}
         basis="지금 날씨 · 물때는 가장 가까운 관측소 해역 기준"
       />
     {/if}

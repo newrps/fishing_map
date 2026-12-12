@@ -27,6 +27,8 @@
   export let fishCells: (Assessment | null)[] | null = null;
   export let stationGrades: Record<string, Assessment> | null = null;
   export let speciesRegions: Region[] | null = null;
+  /** 지금 기상특보가 걸린 관측소 (빨간 테두리) */
+  export let warnedCodes: Set<string> = new Set();
   /** 이 범위가 다 보이게 지도 맞추기 */
   export let fitTarget: { bounds: [[number, number], [number, number]]; ts: number } | null = null;
   let mapReady = false;
@@ -74,11 +76,17 @@
       if (!m) continue;
       const sel = s.code === selectedCode;
       m.setRadius(markerRadius(z, sel));
-      m.setStyle({ weight: markerWeight(sel), color: sel ? SELECTED_RING : '#fff', ...markerFill(s) });
+      m.setStyle({ ...markerRing(s.code, sel), ...markerFill(s) });
       if (sel) m.bringToFront();
     }
   }
-  $: if (map) stationGrades, speciesRegions, restyleMarkers();
+  $: if (map) stationGrades, speciesRegions, warnedCodes, restyleMarkers();
+  const WARN_RING = '#C62828';
+  function markerRing(code: string, sel: boolean): { color: string; weight: number } {
+    if (sel) return { color: SELECTED_RING, weight: markerWeight(true) };
+    if (warnedCodes.has(code)) return { color: WARN_RING, weight: markerWeight(false) + 1 };
+    return { color: '#fff', weight: markerWeight(false) };
+  }
   let popupEl: HTMLDivElement;        // Svelte 컴포넌트가 마운트되는 컨테이너
   function popupMaxHeight(): number {
     return Math.max(320, (map?.getSize().y ?? 800) - 250);
@@ -286,8 +294,7 @@
       const marker = L.circleMarker([s.lat, s.lon], {
         radius: markerRadius(z, sel),
         ...markerFill(s),
-        color: sel ? SELECTED_RING : '#fff',
-        weight: markerWeight(sel),
+        ...markerRing(s.code, sel),
         interactive: false
       }).addTo(map);
 

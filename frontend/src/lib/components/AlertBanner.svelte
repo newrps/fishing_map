@@ -1,0 +1,42 @@
+<script lang="ts">
+  // 팝업 위쪽의 기상특보 안내 (지금 발효 중인 바다 특보가 이 곳에 걸릴 때만)
+  import type { ZoneInfo } from '$lib/warnings';
+
+  export let alerts: ZoneInfo[] = [];
+
+  // 같은 종류끼리 묶어 "풍랑주의보: 구역, 구역"
+  $: groups = Object.entries(
+    alerts.reduce<Record<string, string[]>>((acc, z) => {
+      (acc[z.kind] ??= []).includes(z.name) || acc[z.kind].push(z.name);
+      return acc;
+    }, {})
+  );
+</script>
+
+{#if alerts.length}
+  <div class="alert" role="alert">
+    <b>⚠ 기상특보 발효 중 · 출조 주의</b>
+    {#each groups as [kind, names]}
+      <div class="row"><span class="kind">{kind}</span> {names.join(', ')}</div>
+    {/each}
+    <small>기상청 특보 기준. 이 지점에 해당하는 구역은 해역 이름으로 대략 맞춘 것입니다.</small>
+  </div>
+{/if}
+
+<style>
+  .alert {
+    background: #ffebee;
+    border: 1px solid #ef9a9a;
+    border-left: 4px solid #c62828;
+    border-radius: 10px;
+    padding: 7px 10px;
+    margin: 0 0 10px;
+    color: #b71c1c;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .alert b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .kind { font-weight: 700; }
+  .row { color: #7f1d1d; }
+  small { display: block; margin-top: 3px; color: #9e5151; font-size: 10px; }
+</style>
