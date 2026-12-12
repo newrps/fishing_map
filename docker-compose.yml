@@ -1,8 +1,12 @@
 services:
+  # 백엔드도 NAS에서 빌드하지 않는다. 맥에서 x86_64 리눅스용 단독 실행 파일(musl 정적 빌드)을 만들어
+  # scripts/deploy-backend.sh가 backend/bin/releases/<버전>/server에 올리고 backend/bin/current를 바꾼 뒤 재시작한다
   backend:
-    build:
-      context: ./backend
+    image: alpine:3
     container_name: fishing-map-backend
+    command: ["/srv/bin/current/server"]
+    volumes:
+      - ./backend/bin:/srv/bin:ro
     restart: unless-stopped
     environment:
       KHOA_SERVICE_KEY: ${KHOA_SERVICE_KEY}
@@ -16,7 +20,7 @@ services:
     ports:
       - "127.0.0.1:8765:8765"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8765/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8765/api/health >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

@@ -4,6 +4,7 @@ target/
 
 # Build outputs
 frontend/site/
+backend/bin/
 .svelte-kit/
 build/
 dist/
