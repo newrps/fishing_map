@@ -59,14 +59,18 @@ FORCE=1 scripts/deploy-frontend.sh     # 커밋 안 된 변경이 있어도 배�
 - `VITE_VWORLD_KEY`는 NAS `.env`에서 읽어 빌드할 때만 쓴다(맥에 따로 둘 필요 없음).
 - `index.html`은 `no-cache`라 배포 직후 바로 새 화면이 보이고, `_app/immutable/`의 해시 파일은 1년 캐시.
 
-**백엔드 (약 10분)** — 바뀐 파일을 NAS에 복사한 뒤 NAS에서 빌드한다. (NAS의 `.git`은 예전 Windows 배포 때 것이라 `git pull`은 쓰지 않는다.)
+**백엔드 (약 13초)** — NAS에서 빌드하지 않는다. 맥에서 NAS용(x86_64 리눅스, musl 정적) 실행 파일을 만든다.
 
 ```bash
-tar -cf - backend/src backend/Cargo.toml backend/Cargo.lock | ssh nas 'cd /volume1/docker/fishing_map && tar -xf -'
-ssh nas 'cd /volume1/docker/fishing_map && /usr/local/bin/docker compose -p fishing_map up -d --build backend'
+scripts/deploy-backend.sh             # 맥에서 cargo zigbuild → NAS backend/bin/releases/<시각-커밋>/server 업로드 → current 전환 → 서버 프로세스만 재시작 → /api/health 확인
+scripts/deploy-backend.sh --rollback  # 직전 버전으로 되돌리기 (약 3초)
 ```
 
-`docker-compose.yml`이나 `frontend/nginx.conf`를 바꿨으면 같은 방법으로 복사한 뒤 `up -d frontend`로 화면 컨테이너를 다시 만든다(몇 초 끊김).
+- 맥 준비(한 번): `brew install zig`, `cargo install --locked cargo-zigbuild`, `rustup target add x86_64-unknown-linux-musl`. reqwest가 rustls를 써서 OpenSSL 없이 정적 빌드된다.
+- 백엔드 컨테이너는 그냥 `alpine:3`이고 `backend/bin`(읽기 전용)을 연결해 `/srv/bin/current/server`를 컨테이너 안 반복 실행기로 돌린다. 이 NAS에서는 컨테이너 재시작이 1분 가까이 걸려서, 배포 때는 `docker exec … pkill -x server`로 서버 프로세스만 끝내면 1초 뒤 새 파일로 다시 뜬다. 최근 3개 버전만 남긴다.
+- NAS는 `scp`가 꺼져 있어 파일은 `ssh nas 'cat > 파일' < 파일`로 보낸다. NAS `/tmp`는 실행이 막혀 있다.
+
+`docker-compose.yml`이나 `frontend/nginx.conf`를 바꿨으면 `tar -cf - docker-compose.yml frontend/nginx.conf | ssh nas 'cd /volume1/docker/fishing_map && tar -xf -'`로 복사한 뒤 `docker compose -p fishing_map up -d <서비스>`로 그 컨테이너를 다시 만든다(이 NAS에서 몇 분 걸리지만 끊기는 건 몇 초).
 
 ## 출조 지수 (어종별 참고값)
 
