@@ -37,6 +37,9 @@ export interface Conditions {
   wave_height: number | null;
   wave_period: number | null;
   wave_direction: number | null;
+  /** 날짜를 고른 예보·과거일 때만: 낮(05~19시) 최대 풍속 km/h · 최대 파고 m (출조 지수용) */
+  wind_speed_max?: number | null;
+  wave_height_max?: number | null;
   time: string;
   source: 'live' | 'forecast' | 'archive';
 }
@@ -54,6 +57,8 @@ export interface WindGrid {
   v: number[];
   speed: number[];
   time: string;
+  /** 오늘부터 7일: 날짜별 낮 최대 풍속 m/s */
+  days?: { date: string; speed: number[] }[];
 }
 
 /** 지도 아무 곳의 지금 날씨·바다 정보 (서버가 0.1° 칸으로 반올림) */

@@ -32,6 +32,15 @@ pub struct WindGrid {
     pub speed: Vec<f32>,
     /// 관측 기준 시각 (Asia/Seoul, ISO)
     pub time: String,
+    /// 오늘부터 7일: 날짜별 낮(05~19시) 최대 풍속 m/s (날짜 고르기용)
+    pub days: Vec<WindDay>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct WindDay {
+    /// YYYY-MM-DD
+    pub date: String,
+    pub speed: Vec<f32>,
 }
 
 #[derive(Default)]
@@ -46,9 +55,19 @@ struct Current {
     wind_direction_10m: Option<f64>,
 }
 
+#[derive(Deserialize, Default)]
+struct Hourly {
+    #[serde(default)]
+    time: Vec<String>,
+    #[serde(default)]
+    wind_speed_10m: Vec<Option<f64>>,
+}
+
 #[derive(Deserialize)]
 struct Point {
     current: Current,
+    #[serde(default)]
+    hourly: Hourly,
 }
 
 /// 기상 풍향(바람이 불어오는 방향, 0=북)과 풍속 → 바람이 향하는 u(동), v(북) 성분
@@ -82,7 +101,8 @@ async fn fetch(http: &reqwest::Client) -> anyhow::Result<WindGrid> {
     }
     let url = format!(
         "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}\
-         &current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul",
+         &current=wind_speed_10m,wind_direction_10m&hourly=wind_speed_10m&forecast_days=7\
+         &wind_speed_unit=ms&timezone=Asia%2FSeoul",
         lats.join(","),
         lons.join(",")
     );
@@ -104,6 +124,16 @@ async fn fetch(http: &reqwest::Client) -> anyhow::Result<WindGrid> {
         v.push(vv as f32);
         speed.push(s as f32);
     }
+    let days = crate::daily::dates(&points[0].hourly.time)
+        .into_iter()
+        .map(|d| WindDay {
+            speed: points
+                .iter()
+                .map(|p| crate::daily::day_max(&p.hourly.time, &p.hourly.wind_speed_10m, &d).unwrap_or(0.0) as f32)
+                .collect(),
+            date: d,
+        })
+        .collect();
     Ok(WindGrid {
         lat0: LAT0,
         lon0: LON0,
@@ -114,6 +144,7 @@ async fn fetch(http: &reqwest::Client) -> anyhow::Result<WindGrid> {
         v,
         speed,
         time: points[0].current.time.clone(),
+        days,
     })
 }
 

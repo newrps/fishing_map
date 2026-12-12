@@ -228,15 +228,20 @@ export function assess(opts: {
   }
 
   // 1. 안전
-  const windMs = c?.wind_speed != null ? r1(c.wind_speed / 3.6) : null;
-  const wave = c?.wave_height != null ? r1(c.wave_height) : null;
+  // 날짜를 고른 경우엔 낮(05~19시) 최댓값으로 판단한다 (안전 쪽으로 보수적으로)
+  const windKmh = c?.wind_speed_max ?? c?.wind_speed ?? null;
+  const waveRaw = c?.wave_height_max ?? c?.wave_height ?? null;
+  const usesMax = c?.wind_speed_max != null || c?.wave_height_max != null;
+  const pre = usesMax ? '낮 최대 ' : '';
+  const windMs = windKmh != null ? r1(windKmh / 3.6) : null;
+  const wave = waveRaw != null ? r1(waveRaw) : null;
   if (windMs != null && windMs >= DANGER_WIND_MS) {
     danger = true;
-    reasons.push({ text: `바람 ${windMs}m/s · 위험`, tone: 'bad' });
+    reasons.push({ text: `${pre}바람 ${windMs}m/s · 위험`, tone: 'bad' });
   }
   if (wave != null && wave >= DANGER_WAVE_M) {
     danger = true;
-    reasons.push({ text: `파고 ${wave}m · 갯바위·배 위험`, tone: 'bad' });
+    reasons.push({ text: `${pre}파고 ${wave}m · 갯바위·배 위험`, tone: 'bad' });
   }
 
   // 2. 시즌
@@ -264,27 +269,27 @@ export function assess(opts: {
 
   // 5. 바람
   if (windMs != null && !danger) {
-    if (windMs < 4) add(1, `바람 ${windMs}m/s 약함`);
-    else if (windMs >= 8) add(-1, `바람 ${windMs}m/s 강함`);
+    if (windMs < 4) add(1, `${pre}바람 ${windMs}m/s 약함`);
+    else if (windMs >= 8) add(-1, `${pre}바람 ${windMs}m/s 강함`);
   }
 
   // 6. 파도·물 상태
   if (wave != null && wave < DANGER_WAVE_M) {
     switch (sp?.water ?? null) {
       case 'rough':
-        if (wave >= 0.5 && wave <= 1.5) add(1, `파고 ${wave}m · 적당한 파도로 물색 흐림`);
-        else if (wave < 0.3) add(0, `파고 ${wave}m · 너무 잔잔함`);
+        if (wave >= 0.5 && wave <= 1.5) add(1, `${pre}파고 ${wave}m · 적당한 파도로 물색 흐림`);
+        else if (wave < 0.3) add(0, `${pre}파고 ${wave}m · 너무 잔잔함`);
         break;
       case 'clear':
-        if (wave < 0.8) add(1, `파고 ${wave}m · 잔잔해 물이 맑을 때`);
-        else if (wave >= 1.2) add(-1, `파고 ${wave}m · 물색이 흐려짐`);
+        if (wave < 0.8) add(1, `${pre}파고 ${wave}m · 잔잔해 물이 맑을 때`);
+        else if (wave >= 1.2) add(-1, `${pre}파고 ${wave}m · 물색이 흐려짐`);
         break;
       case 'calm':
-        if (wave < 0.5) add(1, `파고 ${wave}m · 잔잔함`);
-        else if (wave >= 1) add(-1, `파고 ${wave}m · 일렁임`);
+        if (wave < 0.5) add(1, `${pre}파고 ${wave}m · 잔잔함`);
+        else if (wave >= 1) add(-1, `${pre}파고 ${wave}m · 일렁임`);
         break;
       default:
-        if (wave >= 1.5) add(-1, `파고 ${wave}m · 높음`);
+        if (wave >= 1.5) add(-1, `${pre}파고 ${wave}m · 높음`);
     }
   }
 

@@ -5,7 +5,7 @@
   import { fetchStations, fetchTide, fetchConditions, fetchWindGrid } from '$lib/api';
   import type { Station, TideResponse, Conditions, WindGrid } from '$lib/api';
   import { ALL_ID, GRADE_COLOR, closedOn, findSpecies, speciesByMonth, speciesId } from '$lib/fishing';
-  import { fetchSeaGrid, gradeCells, gradeStations, warnCells, type SeaGrid } from '$lib/seamap';
+  import { availableDays, fetchSeaGrid, gradeCells, gradeStations, warnCells, type SeaGrid } from '$lib/seamap';
   import { alertZones, fetchWarnings, fmtKmaTime, marineZones, stationAlerts, type WarningsResponse } from '$lib/warnings';
 
   let stations: Station[] = [];
@@ -106,7 +106,35 @@
   const todayDate = new Date();
   const thisMonth = todayDate.getMonth() + 1;
   const byMonth = speciesByMonth(todayDate);
-  $: closedToday = species ? closedOn(species.id, todayDate) : null;
+  // ── 날짜 고르기 (오늘 / 내일 / 이번 주말). 0=오늘, 최대 6일 뒤까지 ────────────
+  const DOW_KO = ['일', '월', '화', '수', '목', '금', '토'];
+  let pickedDay = 0;
+  function dayDate(i: number): Date {
+    return new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() + i);
+  }
+  $: dayOptions = (() => {
+    const n = availableDays(seaGrid);
+    const opts: { i: number; label: string; long: string }[] = [];
+    for (let i = 0; i < Math.min(n, 7); i++) {
+      const d = dayDate(i);
+      const wk = d.getDay() === 0 || d.getDay() === 6;
+      const dw = DOW_KO[d.getDay()];
+      if (i === 0) opts.push({ i, label: '오늘', long: '오늘' });
+      else if (i === 1) opts.push({ i, label: wk ? `내일(${dw})` : '내일', long: '내일' });
+      else if (wk) opts.push({ i, label: `${dw} ${d.getDate()}일`, long: `${d.getDate()}일(${dw})` });
+    }
+    return opts;
+  })();
+  $: if (pickedDay >= availableDays(seaGrid)) pickedDay = 0;
+  $: pickedLabel = dayOptions.find((o) => o.i === pickedDay)?.long ?? '오늘';
+  function pickDay(i: number) {
+    pickedDay = i;
+    // 관측소 팝업도 그 날짜로 맞춘다
+    const ymd = dateToYmd(dayDate(i));
+    if (selected) handleDateChange(new CustomEvent('dateChange', { detail: ymd }));
+    else selectedDate = ymd;
+  }
+  $: closedToday = species ? closedOn(species.id, dayDate(pickedDay)) : null;
   $: species = findSpecies($speciesId);
 
   let fitTarget: { bounds: [[number, number], [number, number]]; ts: number } | null = null;
@@ -185,11 +213,11 @@
   $: fishCells = !seaGrid
     ? null
     : species
-      ? gradeCells(seaGrid, windGrid, species.id, zones, stations)
+      ? gradeCells(seaGrid, windGrid, species.id, zones, stations, pickedDay)
       : zones.length
         ? warnCells(seaGrid, zones, stations)
         : null;
-  $: stationGrades = species && seaGrid ? gradeStations(seaGrid, windGrid, stations, species.id, zones) : null;
+  $: stationGrades = species && seaGrid ? gradeStations(seaGrid, windGrid, stations, species.id, zones, pickedDay) : null;
   $: goodSpots = stationGrades
     ? stations
         .filter((s) => stationGrades![s.code]?.grade === 'good')
@@ -460,10 +488,17 @@
     {/if}
     {#if species}
       <div class="good-spots" aria-live="polite">
+        {#if dayOptions.length > 1}
+          <span class="days" role="radiogroup" aria-label="날짜">
+            {#each dayOptions as o}
+              <button class="day" class:on={pickedDay === o.i} role="radio" aria-checked={pickedDay === o.i} on:click={() => pickDay(o.i)}>{o.label}</button>
+            {/each}
+          </span>
+        {/if}
         {#if closedToday}
           <b class="shut-text">🚫 {species.name} 금어기 {closedToday.text} · 포획 금지</b>
         {:else}
-        <b>오늘 {species.name} 좋은 곳</b>
+        <b>{pickedLabel} {species.name} 좋은 곳</b>
         {/if}
         {#if closedToday}
           <!-- 금어기에는 좋은 곳을 보여 주지 않는다 -->
@@ -476,7 +511,7 @@
             <button class="spot" on:click={() => pickSpot(s)}>{s.name}</button>
           {/each}
         {:else}
-          <span class="muted">오늘은 없습니다{fairCount ? ` · 보통 ${fairCount}곳` : ''}</span>
+          <span class="muted">없습니다{fairCount ? ` · 보통 ${fairCount}곳` : ''}</span>
         {/if}
       </div>
     {/if}
@@ -503,7 +538,7 @@
         <span><i style="background:{GRADE_COLOR.fair}"></i>보통</span>
         <span><i style="background:{GRADE_COLOR.danger}"></i>주의</span>
       </div>
-      <small>칠하지 않은 바다는 별로 · 약 50km 칸 대략값 · {seaGrid.time.slice(11, 16)} 기준</small>
+      <small>칠하지 않은 바다는 별로 · 지도 색·좋은 곳은 약 50km 칸 대략값이라 관측소 팝업(그 지점 예보)과 다를 수 있음 · {pickedDay === 0 ? `${seaGrid.time.slice(11, 16)} 기준` : `${pickedLabel} 낮(05~19시) 최대 바람·파고 예보`}</small>
     </div>
   {/if}
   {#if showWind}
@@ -661,6 +696,29 @@
     cursor: pointer;
   }
   .spot:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
+  .days {
+    display: inline-flex;
+    flex: none;
+    border: 1px solid rgba(0, 61, 92, 0.2);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .day {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #003d5c;
+    background: #fff;
+    border: none;
+    border-left: 1px solid rgba(0, 61, 92, 0.12);
+    padding: 3px 9px;
+    min-height: 28px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .day:first-child { border-left: none; }
+  .day.on { background: #003d5c; color: #fff; }
+  .day:focus-visible { outline: 2px solid #ffb800; outline-offset: -2px; }
   .info-row {
     display: flex;
     align-items: flex-start;

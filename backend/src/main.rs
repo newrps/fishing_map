@@ -12,6 +12,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 mod conditions;
+mod daily;
 mod place;
 mod point;
 mod stations;

@@ -17,6 +17,11 @@ pub struct Conditions {
     pub wave_height: Option<f64>,        // m
     pub wave_period: Option<f64>,        // s
     pub wave_direction: Option<i32>,     // °
+    /// 낮(05~19시) 최대 풍속 km/h · 최대 파고 m — 날짜를 고른 예보·과거일 때만 (출조 지수용)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wind_speed_max: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wave_height_max: Option<f64>,
     // 메타
     pub time: String,                    // ISO8601
     pub source: String,                  // "live" | "forecast" | "archive"
@@ -176,6 +181,8 @@ async fn fetch_live(http: &reqwest::Client, lat: f64, lon: f64) -> anyhow::Resul
         wave_height: marine.as_ref().and_then(|m| m.wave_height),
         wave_period: marine.as_ref().and_then(|m| m.wave_period),
         wave_direction: marine.as_ref().and_then(|m| m.wave_direction),
+        wind_speed_max: None,
+        wave_height_max: None,
         time: cur.time,
         source: "live".to_string(),
     })
@@ -235,6 +242,10 @@ async fn fetch_hourly(
     let (label, emoji) = wmo_label(weather_code);
     let wind_label = wind_direction.map(direction_label).unwrap_or_default();
 
+    let wind_speed_max = crate::daily::day_max(&h.time, &h.wind_speed_10m, &date_iso);
+    let wave_height_max = marine_h
+        .as_ref()
+        .and_then(|m| crate::daily::day_max(&m.time, &m.wave_height, &date_iso));
     let (sea_t, wave_h, wave_p, wave_d) = match marine_h {
         Some(m) => {
             let mi = noon_index(&m.time);
@@ -261,6 +272,8 @@ async fn fetch_hourly(
         wave_height: wave_h,
         wave_period: wave_p,
         wave_direction: wave_d,
+        wind_speed_max,
+        wave_height_max,
         time: h.time.get(idx).cloned().unwrap_or_default(),
         source: if is_archive { "archive" } else { "forecast" }.to_string(),
     })

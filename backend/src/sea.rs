@@ -33,6 +33,16 @@ pub struct SeaGrid {
     pub wave: Vec<Option<f32>>,
     /// 기준 시각 (Asia/Seoul, ISO)
     pub time: String,
+    /// 오늘부터 7일: 날짜별 낮(05~19시) 평균 수온·최대 파고 (날짜 고르기용)
+    pub days: Vec<SeaDay>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct SeaDay {
+    /// YYYY-MM-DD
+    pub date: String,
+    pub sst: Vec<Option<f32>>,
+    pub wave: Vec<Option<f32>>,
 }
 
 #[derive(Default)]
@@ -48,9 +58,20 @@ struct MarineCurrent {
     sea_surface_temperature: Option<f64>,
     wave_height: Option<f64>,
 }
+#[derive(Deserialize, Default)]
+struct MarineHourly {
+    #[serde(default)]
+    time: Vec<String>,
+    #[serde(default)]
+    sea_surface_temperature: Vec<Option<f64>>,
+    #[serde(default)]
+    wave_height: Vec<Option<f64>>,
+}
 #[derive(Deserialize)]
 struct MarinePoint {
     current: MarineCurrent,
+    #[serde(default)]
+    hourly: MarineHourly,
 }
 #[derive(Deserialize)]
 struct Elevation {
@@ -125,7 +146,8 @@ async fn fetch(http: &reqwest::Client, land: Option<&[bool]>) -> anyhow::Result<
     let (lats, lons) = coords();
     let url = format!(
         "https://marine-api.open-meteo.com/v1/marine?latitude={}&longitude={}\
-         &current=sea_surface_temperature,wave_height&timezone=Asia%2FSeoul",
+         &current=sea_surface_temperature,wave_height\
+         &hourly=sea_surface_temperature,wave_height&forecast_days=7&timezone=Asia%2FSeoul",
         lats.join(","),
         lons.join(",")
     );
@@ -165,6 +187,37 @@ async fn fetch(http: &reqwest::Client, land: Option<&[bool]>) -> anyhow::Result<
             }
         })
         .collect();
+    let day_list = crate::daily::dates(&points[0].hourly.time);
+    let days = day_list
+        .iter()
+        .map(|d| SeaDay {
+            date: d.clone(),
+            sst: points
+                .iter()
+                .enumerate()
+                .map(|(k, p)| {
+                    if is_land(k) {
+                        None
+                    } else {
+                        crate::daily::day_mean(&p.hourly.time, &p.hourly.sea_surface_temperature, d)
+                            .map(|v| v as f32)
+                    }
+                })
+                .collect(),
+            wave: points
+                .iter()
+                .enumerate()
+                .map(|(k, p)| {
+                    if is_land(k) {
+                        None
+                    } else {
+                        crate::daily::day_max(&p.hourly.time, &p.hourly.wave_height, d)
+                            .map(|v| v as f32)
+                    }
+                })
+                .collect(),
+        })
+        .collect();
     Ok(SeaGrid {
         lat0: LAT0,
         lon0: LON0,
@@ -174,6 +227,7 @@ async fn fetch(http: &reqwest::Client, land: Option<&[bool]>) -> anyhow::Result<
         sst,
         wave,
         time: points[0].current.time.clone(),
+        days,
     })
 }
 
