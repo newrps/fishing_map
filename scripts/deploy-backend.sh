@@ -20,7 +20,9 @@ KEEP=3
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
 restart_and_check() {
-  ssh "$NAS" "$DOCKER restart fishing-map-backend >/dev/null"
+  # 컨테이너는 그대로 두고 서버 프로세스만 끝낸다 (컨테이너 안 반복 실행기가 새 파일로 다시 띄움)
+  ssh "$NAS" "$DOCKER exec fishing-map-backend pkill -x server"
+  sleep 1
   for _ in $(seq 1 30); do
     if curl -fsS -m 5 "$URL" >/dev/null 2>&1; then return 0; fi
     sleep 1

@@ -4,7 +4,14 @@ services:
   backend:
     image: alpine:3
     container_name: fishing-map-backend
-    command: ["/srv/bin/current/server"]
+    # 이 NAS에서는 컨테이너 재시작이 1분 가까이 걸려서, 컨테이너 안에서 서버를 반복 실행한다.
+    # 배포 때는 서버 프로세스만 끝내면(pkill -x server) 1초 뒤 새 파일(current)로 다시 뜬다.
+    command:
+      - sh
+      - -c
+      - |
+        trap 'kill "$$pid" 2>/dev/null; exit 0' TERM INT
+        while :; do /srv/bin/current/server & pid=$$!; wait "$$pid"; sleep 1; done
     volumes:
       - ./backend/bin:/srv/bin:ro
     restart: unless-stopped
