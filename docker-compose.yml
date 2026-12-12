@@ -24,12 +24,14 @@ services:
     networks:
       - fishing-map
 
+  # 화면은 NAS에서 빌드하지 않는다. 맥에서 빌드한 정적 파일을 scripts/deploy-frontend.sh가
+  # frontend/site/releases/<버전>/에 올리고 frontend/site/current 바로가기만 바꾼다 (nginx가 그대로 읽음)
   frontend:
-    build:
-      context: ./frontend
-      args:
-        VITE_VWORLD_KEY: ${VITE_VWORLD_KEY}
+    image: nginx:1.27-alpine
     container_name: fishing-map-frontend
+    volumes:
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/site:/srv/site:ro
     restart: unless-stopped
     depends_on:
       backend:
