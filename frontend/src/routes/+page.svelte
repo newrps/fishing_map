@@ -240,6 +240,28 @@
     prefetchAround(code, selectedDate, direction);
   }
 
+  // 범례: PC는 펼쳐서, 휴대폰은 접어서 시작
+  let legendOpen = true;
+  // 처음 방문 안내: 한 번 보여 주고 10초 뒤(또는 관측소를 누르면) 사라진다
+  const HINT_KEY = 'fishing-map:hint-seen';
+  let showHint = false;
+  function hideHint() {
+    showHint = false;
+  }
+  onMount(() => {
+    legendOpen = window.innerWidth > 480;
+    try {
+      // 처음 방문에만: 보여 주는 순간 본 것으로 기록 (10초 안에 떠나도 다시 안 나옴)
+      showHint = localStorage.getItem(HINT_KEY) !== '1';
+      if (showHint) localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      showHint = true;
+    }
+    const t = setTimeout(hideHint, 10_000);
+    return () => clearTimeout(t);
+  });
+  $: if (selected) hideHint();
+
   // 바람 흐름: 기본으로 켠다. 사용자가 끄면 이 브라우저에서는 꺼진 상태를 기억한다.
   const WIND_KEY = 'fishing-map:wind';
   let showWind = true;
@@ -328,6 +350,19 @@
       <h1>Ps물때지도</h1>
     </div>
     <div class="species-bar">
+      <!-- 휴대폰에서는 로고 줄을 없애고 이 아이콘만 보인다 -->
+      <svg viewBox="0 0 40 40" class="bar-logo" aria-hidden="true">
+        <defs>
+          <linearGradient id="seaGrad2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#4FC3F7" />
+            <stop offset="100%" stop-color="#0277BD" />
+          </linearGradient>
+        </defs>
+        <circle cx="20" cy="20" r="19" fill="url(#seaGrad2)" />
+        <path d="M4 24 Q10 20 16 24 T28 24 T40 24 V40 H4 Z" fill="#fff" opacity="0.25" />
+        <path d="M4 28 Q10 24 16 28 T28 28 T40 28 V40 H4 Z" fill="#fff" opacity="0.4" />
+        <circle cx="29" cy="13" r="3.5" fill="#FFE082" />
+      </svg>
       <div class="chips" role="radiogroup" aria-label="어종 (하나만 고를 수 있음)">
         <button
           class="chip"
@@ -386,7 +421,10 @@
     {/if}
   </div>
 
-  <div class="overlay bottom-left legends">
+  <!-- 범례: 하나의 카드로 합치고 접을 수 있게 (휴대폰은 처음에 접힘) -->
+  {#if (species && seaGrid) || showWind}
+  <details class="overlay bottom-left legend-card" bind:open={legendOpen}>
+    <summary>범례</summary>
   {#if species && seaGrid}
     <div class="fish-legend" role="note">
       <div class="wind-scale">
@@ -413,7 +451,8 @@
       {/if}
     </div>
   {/if}
-  </div>
+  </details>
+  {/if}
 
   {#if loadStationsError}
     <div class="overlay bottom-center error-banner">
@@ -421,10 +460,12 @@
     </div>
   {/if}
 
-  <!-- 우하단 안내 -->
-  <div class="overlay bottom-right hint-card">
-    <small>마커 클릭 → 물때·날씨·수온</small>
-  </div>
+  <!-- 처음 방문할 때만 잠깐 보이는 안내 -->
+  {#if showHint}
+    <div class="overlay bottom-right hint-card" role="status">
+      <small>점이나 바다를 누르면 물때·날씨가 나와요</small>
+    </div>
+  {/if}
 </main>
 
 <style>
@@ -471,6 +512,7 @@
     width: 32px;
     height: 32px;
   }
+  .bar-logo { display: none; width: 30px; height: 30px; flex: none; align-self: center; }
   .brand h1 {
     margin: 0;
     font-size: 18px;
@@ -546,13 +588,29 @@
     cursor: pointer;
   }
   .spot:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
-  .legends { display: flex; flex-direction: column; gap: 6px; }
-  .fish-legend {
+  .legend-card {
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
     border-radius: 12px;
-    padding: 8px 12px;
+    padding: 6px 12px;
     box-shadow: 0 2px 12px rgba(0, 61, 92, 0.15);
+    pointer-events: auto;
+    max-width: calc(100vw - 32px);
+  }
+  .legend-card summary {
+    font-size: 11px;
+    font-weight: 700;
+    color: #003d5c;
+    cursor: pointer;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    list-style-position: inside;
+  }
+  .legend-card summary:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
+  .legend-card[open] summary { margin-bottom: 4px; }
+  .legend-card .fish-legend + .wind-legend { border-top: 1px solid #eef2f5; padding-top: 6px; margin-top: 6px; }
+  .fish-legend {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -603,11 +661,6 @@
   .jump-btn:focus-visible { outline: 2px solid #FFB800; outline-offset: 2px; }
 
   .wind-legend {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border-radius: 12px;
-    padding: 8px 12px;
-    box-shadow: 0 2px 12px rgba(0, 61, 92, 0.15);
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -651,9 +704,19 @@
       right: 8px;
       align-items: stretch;
     }
-    .brand h1 { font-size: 16px; }
+    /* 휴대폰: 로고 줄을 없애고 어종 줄 왼쪽에 아이콘만 (제목은 화면 낭독기·검색용으로 남김) */
+    .brand {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      padding: 0;
+    }
+    .bar-logo { display: block; }
     /* 휴대폰: 어종 버튼은 한 줄로 두고 옆으로 밀어 넘긴다 */
-    .species-bar { max-width: none; align-items: center; }
+    /* 오른쪽 위 지도 종류 버튼(약 44px)과 겹치지 않게 */
+    .species-bar { max-width: none; align-items: center; margin-right: 52px; }
     .chips {
       flex-wrap: nowrap;
       overflow-x: auto;
