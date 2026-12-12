@@ -7,6 +7,9 @@
   import WeatherBlock from './WeatherBlock.svelte';
   import FishIndex from './FishIndex.svelte';
   import AlertBanner from './AlertBanner.svelte';
+  import ShareButton from './ShareButton.svelte';
+  import { pointLink } from '$lib/share';
+  import { speciesId } from '$lib/fishing';
   import { alertText, alertZones, pointAlerts } from '$lib/warnings';
   import { getLunarInfo } from '$lib/lunar';
 
@@ -71,7 +74,10 @@
 
 <div class="popup" class:fluid>
   <header>
-    <h3>{place ?? '선택한 지점'}</h3>
+    <div class="title-row">
+      <h3>{place ?? '선택한 지점'}</h3>
+      <ShareButton title="{place ?? '선택한 지점'} 바다 날씨" link={() => pointLink(lat, lon, $speciesId)} />
+    </div>
     <span class="coord">{fmt(lat, '북위 ', '남위 ')} · {fmt(lon, '동경 ', '서경 ')}</span>
   </header>
 
@@ -134,6 +140,7 @@
     margin-bottom: 10px;
   }
   h3 { margin: 0; font-size: 17px; color: #003D5C; }
+  .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .coord { font-size: 11px; color: #778; font-variant-numeric: tabular-nums; }
   .now-tag {
     font-size: 10px;

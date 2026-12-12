@@ -7,6 +7,8 @@
   import WeatherBlock from './WeatherBlock.svelte';
   import FishIndex from './FishIndex.svelte';
   import AlertBanner from './AlertBanner.svelte';
+  import ShareButton from './ShareButton.svelte';
+  import { stationLink } from '$lib/share';
   import { alertText, alertZones, stationAlerts } from '$lib/warnings';
   import { biteWindows, speciesId } from '$lib/fishing';
   import { sunTimes } from '$lib/sun';
@@ -75,6 +77,7 @@
       <h3>{station.name}</h3>
       <span class="region">{station.region}</span>
     </div>
+    <ShareButton title="{station.name} 물때 · {dateLabel}" link={() => stationLink(station.code, selectedDate, $speciesId)} />
   </header>
 
   <!-- 날짜 네비게이션 -->

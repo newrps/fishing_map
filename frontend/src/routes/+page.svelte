@@ -6,6 +6,7 @@
   import type { Station, TideResponse, Conditions, WindGrid } from '$lib/api';
   import { ALL_ID, GRADE_COLOR, closedOn, findSpecies, speciesByMonth, speciesId } from '$lib/fishing';
   import { availableDays, fetchSeaGrid, gradeCells, gradeStations, warnCells, type SeaGrid } from '$lib/seamap';
+  import { readShare } from '$lib/share';
   import { alertZones, fetchWarnings, fmtKmaTime, marineZones, stationAlerts, type WarningsResponse } from '$lib/warnings';
 
   let stations: Station[] = [];
@@ -229,11 +230,25 @@
     handleSelect(new CustomEvent('select', { detail: s }));
   }
 
+  // 공유 링크로 들어온 지도 지점
+  let openPointAt: { lat: number; lon: number; ts: number } | null = null;
+
   onMount(async () => {
     try {
       stations = await fetchStations();
     } catch (e: any) {
       loadStationsError = e.message ?? String(e);
+      return;
+    }
+    // 공유 링크 (?st=관측소&d=날짜&f=어종 또는 ?lat=&lon=&f=)
+    const share = readShare(window.location.search, new Set(stations.map((s) => s.code)));
+    if (share.species) speciesId.set(share.species);
+    if (share.station) {
+      const st = stations.find((s) => s.code === share.station)!;
+      if (share.date) selectedDate = share.date;
+      handleSelect(new CustomEvent('select', { detail: st }));
+    } else if (share.point) {
+      openPointAt = { ...share.point, ts: Date.now() };
     }
   });
 
@@ -370,6 +385,7 @@
     {conditions}
     {selectedDate}
     {fitTarget}
+    {openPointAt}
     {fishCells}
     {stationGrades}
     fishGrid={fishCells ? seaGrid : null}

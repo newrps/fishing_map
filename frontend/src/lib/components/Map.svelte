@@ -20,6 +20,8 @@
   export let error: string | null = null;
   // 외부에서 카메라 이동 트리거. ts 값이 바뀔 때마다 fly.
   export let flyTarget: { lat: number; lon: number; zoom: number; ts: number } | null = null;
+  /** 공유 링크로 들어온 지도 지점 열기 */
+  export let openPointAt: { lat: number; lon: number; ts: number } | null = null;
   /** 바람 흐름 애니메이션 켜기 */
   export let showWind = false;
   /** 어종을 고르면: 바다 칸 영역 색, 관측소별 출조 지수, 그 어종의 주 해역 */
@@ -326,6 +328,14 @@
 
   // 마커 데이터 변경 시 재렌더
   $: if (map && stations.length) renderMarkers();
+
+  let lastPointTs = 0;
+  $: if (mapReady && openPointAt && openPointAt.ts !== lastPointTs) {
+    lastPointTs = openPointAt.ts;
+    const { lat, lon } = openPointAt;
+    map.setView([lat, lon], Math.max(map.getZoom(), 9));
+    openPoint(lat, lon);
+  }
 
   let lastFitTs = 0;
   $: if (map && fitTarget && fitTarget.ts !== lastFitTs) {
