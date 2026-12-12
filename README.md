@@ -41,6 +41,31 @@ npm run dev
 
 Vite proxy가 `/api/*` → `http://127.0.0.1:8765`로 자동 전달.
 
+## 배포 (NAS, 맥에서만)
+
+NAS(`ssh nas`, `/volume1/docker/fishing_map`)에서 `docker compose -p fishing_map`으로 돈다. 비밀 값은 NAS의 `.env`(`KHOA_SERVICE_KEY`, `VITE_VWORLD_KEY`, `HOST_PORT`, `RUST_LOG`)에만 있다.
+
+**화면 (약 5초)** — NAS에서 빌드하지 않는다.
+
+```bash
+scripts/deploy-frontend.sh             # 지금 커밋을 맥에서 빌드 → NAS frontend/site/releases/<시각-커밋>/ 업로드 → current 바로가기 전환 → 사이트 확인
+scripts/deploy-frontend.sh --rollback  # 직전 버전으로 되돌리기 (몇 초)
+FORCE=1 scripts/deploy-frontend.sh     # 커밋 안 된 변경이 있어도 배포
+```
+
+- 화면 컨테이너는 그냥 `nginx:1.27-alpine`이고 `frontend/site`(읽기 전용)와 `frontend/nginx.conf`를 연결해 쓴다. 최근 3개 버전만 남긴다.
+- `VITE_VWORLD_KEY`는 NAS `.env`에서 읽어 빌드할 때만 쓴다(맥에 따로 둘 필요 없음).
+- `index.html`은 `no-cache`라 배포 직후 바로 새 화면이 보이고, `_app/immutable/`의 해시 파일은 1년 캐시.
+
+**백엔드 (약 10분)** — 바뀐 파일을 NAS에 복사한 뒤 NAS에서 빌드한다. (NAS의 `.git`은 예전 Windows 배포 때 것이라 `git pull`은 쓰지 않는다.)
+
+```bash
+tar -cf - backend/src backend/Cargo.toml backend/Cargo.lock | ssh nas 'cd /volume1/docker/fishing_map && tar -xf -'
+ssh nas 'cd /volume1/docker/fishing_map && /usr/local/bin/docker compose -p fishing_map up -d --build backend'
+```
+
+`docker-compose.yml`이나 `frontend/nginx.conf`를 바꿨으면 같은 방법으로 복사한 뒤 `up -d frontend`로 화면 컨테이너를 다시 만든다(몇 초 끊김).
+
 ## 출조 지수 (어종별 참고값)
 
 관측소·지점 팝업과 한 달 달력에 **좋음 / 보통 / 별로 / 출조 주의**를 보여 준다. 기준표와 계산은 `frontend/src/lib/fishing.ts` 한 곳에 있다.
