@@ -206,8 +206,15 @@ export function alertText(z: ZoneInfo): string {
   return `${z.kind} · ${z.name}`;
 }
 
-export function fmtKmaTime(t: string): string {
-  // YYYYMMDDHHMM → "12일 02:00"
+export function fmtKmaTime(t: string, lang: 'ko' | 'en' | 'ja' | 'zh' = 'ko'): string {
+  // YYYYMMDDHHMM → "12일 02:00" / "Dec 12, 02:00" / "12日 02:00"
   if (t.length < 12) return t;
-  return `${Number(t.slice(6, 8))}일 ${t.slice(8, 10)}:${t.slice(10, 12)}`;
+  const day = Number(t.slice(6, 8));
+  const hm = `${t.slice(8, 10)}:${t.slice(10, 12)}`;
+  if (lang === 'ko') return `${day}일 ${hm}`;
+  if (lang === 'en') {
+    const mon = new Date(2000, Number(t.slice(4, 6)) - 1, 1).toLocaleString('en-US', { month: 'short' });
+    return `${mon} ${day}, ${hm}`;
+  }
+  return `${day}日 ${hm}`;
 }

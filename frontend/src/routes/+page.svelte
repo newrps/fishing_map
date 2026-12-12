@@ -7,6 +7,7 @@
   import { ALL_ID, GRADE_COLOR, closedOn, findSpecies, speciesByMonth, speciesId } from '$lib/fishing';
   import { availableDays, fetchSeaGrid, gradeCells, gradeStations, warnCells, type SeaGrid } from '$lib/seamap';
   import { readShare } from '$lib/share';
+  import { LANGS, lang, stationName, t, weekdayShort, zoneName } from '$lib/i18n';
   import { alertZones, fetchWarnings, fmtKmaTime, marineZones, stationAlerts, type WarningsResponse } from '$lib/warnings';
 
   let stations: Station[] = [];
@@ -108,7 +109,6 @@
   const thisMonth = todayDate.getMonth() + 1;
   const byMonth = speciesByMonth(todayDate);
   // ── 날짜 고르기 (오늘 / 내일 / 이번 주말). 0=오늘, 최대 6일 뒤까지 ────────────
-  const DOW_KO = ['일', '월', '화', '수', '목', '금', '토'];
   let pickedDay = 0;
   function dayDate(i: number): Date {
     return new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() + i);
@@ -119,15 +119,15 @@
     for (let i = 0; i < Math.min(n, 7); i++) {
       const d = dayDate(i);
       const wk = d.getDay() === 0 || d.getDay() === 6;
-      const dw = DOW_KO[d.getDay()];
-      if (i === 0) opts.push({ i, label: '오늘', long: '오늘' });
-      else if (i === 1) opts.push({ i, label: wk ? `내일(${dw})` : '내일', long: '내일' });
-      else if (wk) opts.push({ i, label: `${dw} ${d.getDate()}일`, long: `${d.getDate()}일(${dw})` });
+      const dw = weekdayShort($lang, d.getDay());
+      if (i === 0) opts.push({ i, label: $t('오늘'), long: $t('오늘') });
+      else if (i === 1) opts.push({ i, label: wk ? $t('내일({dw})', { dw }) : $t('내일'), long: $t('내일') });
+      else if (wk) opts.push({ i, label: $t('{dw} {d}일', { dw, d: d.getDate() }), long: $t('{d}일({dw})', { dw, d: d.getDate() }) });
     }
     return opts;
   })();
   $: if (pickedDay >= availableDays(seaGrid)) pickedDay = 0;
-  $: pickedLabel = dayOptions.find((o) => o.i === pickedDay)?.long ?? '오늘';
+  $: pickedLabel = dayOptions.find((o) => o.i === pickedDay)?.long ?? $t('오늘');
   function pickDay(i: number) {
     pickedDay = i;
     // 관측소 팝업도 그 날짜로 맞춘다
@@ -180,7 +180,7 @@
       return acc;
     }, {})
   );
-  $: alertSummary = alertGroups.map(([k, names]) => `${k} ${names.length}곳`).join(' · ');
+  $: alertSummary = alertGroups.map(([k, names]) => $t('{kind} {n}곳', { kind: $t(k), n: names.length })).join(' · ');
 
   // 바다 칸 수온·파고(서버 3시간 캐시)와 바람 격자(1시간 캐시). 어종을 골랐거나 특보가 있을 때만 받는다
   let seaGrid: SeaGrid | null = null;
@@ -427,7 +427,7 @@
         <path d="M4 28 Q10 24 16 28 T28 28 T40 28 V40 H4 Z" fill="#fff" opacity="0.4" />
         <circle cx="29" cy="13" r="3.5" fill="#FFE082" />
       </svg>
-      <h1>Ps물때지도</h1>
+      <h1>{$t('Ps물때지도')}</h1>
     </div>
     <div class="species-bar">
       <!-- 휴대폰에서는 로고 줄을 없애고 이 아이콘만 보인다 -->
@@ -443,21 +443,21 @@
         <path d="M4 28 Q10 24 16 28 T28 28 T40 28 V40 H4 Z" fill="#fff" opacity="0.4" />
         <circle cx="29" cy="13" r="3.5" fill="#FFE082" />
       </svg>
-      <div class="chips" role="radiogroup" aria-label="어종 (하나만 고를 수 있음)">
+      <div class="chips" role="radiogroup" aria-label={$t('어종 (하나만 고를 수 있음)')}>
         <button
           class="chip"
           class:on={$speciesId === ALL_ID}
           role="radio"
           aria-checked={$speciesId === ALL_ID}
-          on:click={() => pickSpecies(ALL_ID)}>전체</button>
-        <span class="group-label" aria-hidden="true">{thisMonth}월 제철</span>
+          on:click={() => pickSpecies(ALL_ID)}>{$t('전체')}</button>
+        <span class="group-label" aria-hidden="true">{$t('{m}월 제철', { m: thisMonth })}</span>
         {#each byMonth.inSeason as s}
           <button
             class="chip"
             class:on={$speciesId === s.id}
             role="radio"
             aria-checked={$speciesId === s.id}
-            on:click={() => pickSpecies(s.id)}>{s.name}</button>
+            on:click={() => pickSpecies(s.id)}>{$t(s.name)}</button>
         {/each}
         <span class="sep" aria-hidden="true"></span>
         {#each byMonth.others as s}
@@ -468,8 +468,8 @@
             class:on={$speciesId === s.id}
             role="radio"
             aria-checked={$speciesId === s.id}
-            title={shut ? `금어기 ${shut.text}` : `${thisMonth}월은 제철이 아님`}
-            on:click={() => pickSpecies(s.id)}>{#if shut}🚫 {/if}{s.name}</button>
+            title={shut ? $t('금어기 {period}', { period: $t(shut.text) }) : $t('{m}월은 제철이 아님', { m: thisMonth })}
+            on:click={() => pickSpecies(s.id)}>{#if shut}🚫 {/if}{$t(s.name)}</button>
         {/each}
       </div>
       <button
@@ -477,12 +477,12 @@
         class:on={showWind}
         aria-pressed={showWind}
         on:click={toggleWind}
-        title="바다 바람 흐름 보기"
+        title={$t('바다 바람 흐름 보기')}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" class="wind-icon">
           <path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
-        바람
+        {$t('바람')}
       </button>
     </div>
     {#if species || alertGroups.length}
@@ -492,12 +492,12 @@
         <summary>⚠ {alertSummary}</summary>
         <div class="alert-pop" role="note">
           {#each alertGroups as [kind, names]}
-            <p><b>{kind}</b> {names.join(', ')}</p>
+            <p><b>{$t(kind)}</b> {names.map((n) => zoneName($lang, n)).join(', ')}</p>
           {/each}
-          {#if warn?.note}<p class="note">{warn.note.replace(/^o\s*/, '')}</p>{/if}
+          {#if warn?.note}<p class="note">{#if $lang !== 'ko'}<small>({$t('한국어 원문')})</small> {/if}{warn.note.replace(/^o\s*/, '')}</p>{/if}
           <small>
-            기상청 {fmtKmaTime(warn?.issued ?? '')} 발표 · 지도의 빨간 구역은 해역 이름으로 대략 맞춘 것입니다.
-            <a href="https://www.weather.go.kr/" target="_blank" rel="noopener noreferrer">기상청 날씨누리</a>
+            {$t('기상청 {time} 발표 · 지도의 빨간 구역은 해역 이름으로 대략 맞춘 것입니다.', { time: fmtKmaTime(warn?.issued ?? '', $lang) })}
+            <a href="https://www.weather.go.kr/" target="_blank" rel="noopener noreferrer">{$t('기상청 날씨누리')}</a>
           </small>
         </div>
       </details>
@@ -505,29 +505,29 @@
     {#if species}
       <div class="good-spots" aria-live="polite">
         {#if dayOptions.length > 1}
-          <span class="days" role="radiogroup" aria-label="날짜">
+          <span class="days" role="radiogroup" aria-label={$t('날짜')}>
             {#each dayOptions as o}
               <button class="day" class:on={pickedDay === o.i} role="radio" aria-checked={pickedDay === o.i} on:click={() => pickDay(o.i)}>{o.label}</button>
             {/each}
           </span>
         {/if}
         {#if closedToday}
-          <b class="shut-text">🚫 {species.name} 금어기 {closedToday.text} · 포획 금지</b>
+          <b class="shut-text">🚫 {$t('{name} 금어기 {period} · 포획 금지', { name: $t(species.name), period: $t(closedToday.text) })}</b>
         {:else}
-        <b>{pickedLabel} {species.name} 좋은 곳</b>
+        <b>{$t('{day} {name} 좋은 곳', { day: pickedLabel, name: $t(species.name) })}</b>
         {/if}
         {#if closedToday}
           <!-- 금어기에는 좋은 곳을 보여 주지 않는다 -->
         {:else if gridLoading && !seaGrid}
-          <span class="muted">계산 중…</span>
+          <span class="muted">{$t('계산 중…')}</span>
         {:else if gridError && !seaGrid}
-          <span class="muted">바다 정보를 불러오지 못했습니다</span>
+          <span class="muted">{$t('바다 정보를 불러오지 못했습니다')}</span>
         {:else if goodSpots.length}
           {#each goodSpots as s}
-            <button class="spot" on:click={() => pickSpot(s)}>{s.name}</button>
+            <button class="spot" on:click={() => pickSpot(s)}>{stationName($lang, s.code, s.name)}</button>
           {/each}
         {:else}
-          <span class="muted">없습니다{fairCount ? ` · 보통 ${fairCount}곳` : ''}</span>
+          <span class="muted">{$t('없습니다')}{fairCount ? ' · ' + $t('보통 {n}곳', { n: fairCount }) : ''}</span>
         {/if}
       </div>
     {/if}
@@ -538,29 +538,29 @@
   <!-- 범례: 하나의 카드로 합치고 접을 수 있게 (휴대폰은 처음에 접힘) -->
   {#if (species && seaGrid) || (fishCells && alertGroups.length) || showWind}
   <details class="overlay bottom-left legend-card" bind:open={legendOpen}>
-    <summary>범례</summary>
+    <summary>{$t('범례')}</summary>
   {#if !species && fishCells && alertGroups.length}
     <div class="fish-legend" role="note">
       <div class="wind-scale">
-        <span><i style="background:{GRADE_COLOR.danger}"></i>기상특보 구역 (대략)</span>
+        <span><i style="background:{GRADE_COLOR.danger}"></i>{$t('기상특보 구역 (대략)')}</span>
       </div>
     </div>
   {/if}
   {#if species && seaGrid}
     <div class="fish-legend" role="note">
       <div class="wind-scale">
-        <b>{species.name} 출조 지수</b>
-        <span><i style="background:{GRADE_COLOR.good}"></i>좋음</span>
-        <span><i style="background:{GRADE_COLOR.fair}"></i>보통</span>
-        <span><i style="background:{GRADE_COLOR.danger}"></i>주의</span>
+        <b>{$t('{name} 출조 지수', { name: $t(species.name) })}</b>
+        <span><i style="background:{GRADE_COLOR.good}"></i>{$t('좋음')}</span>
+        <span><i style="background:{GRADE_COLOR.fair}"></i>{$t('보통')}</span>
+        <span><i style="background:{GRADE_COLOR.danger}"></i>{$t('주의')}</span>
       </div>
-      <small>칠하지 않은 바다는 별로 · 지도 색·좋은 곳은 약 50km 칸 대략값이라 관측소 팝업(그 지점 예보)과 다를 수 있음 · {pickedDay === 0 ? `${seaGrid.time.slice(11, 16)} 기준` : `${pickedLabel} 낮(05~19시) 최대 바람·파고 예보`}</small>
+      <small>{$t('칠하지 않은 바다는 별로 · 지도 색·좋은 곳은 약 50km 칸 대략값이라 관측소 팝업(그 지점 예보)과 다를 수 있음')} · {pickedDay === 0 ? $t('{time} 기준', { time: seaGrid.time.slice(11, 16) }) : $t('{day} 낮(05~19시) 최대 바람·파고 예보', { day: pickedLabel })}</small>
     </div>
   {/if}
   {#if showWind}
     <div class="wind-legend" role="note">
       {#if windError}
-        <span class="wind-err">바람 정보를 불러오지 못했습니다</span>
+        <span class="wind-err">{$t('바람 정보를 불러오지 못했습니다')}</span>
       {:else}
         <div class="wind-scale">
           <span><i style="background:#00796B"></i>~4</span>
@@ -568,7 +568,7 @@
           <span><i style="background:#EF6C00"></i>8~14</span>
           <span><i style="background:#D32F2F"></i>14~ m/s</span>
         </div>
-        <small>{windTime ? `${windTime} 기준 · ` : ''}지상 10m 바람 · Open-Meteo</small>
+        <small>{windTime ? $t('{time} 기준', { time: windTime }) + ' · ' : ''}{$t('지상 10m 바람')} · Open-Meteo</small>
       {/if}
     </div>
   {/if}
@@ -577,14 +577,32 @@
 
   {#if loadStationsError}
     <div class="overlay bottom-center error-banner">
-      ⚠️ 관측소 목록 로드 실패: {loadStationsError}
+      ⚠️ {$t('관측소 목록 로드 실패')}: {loadStationsError}
     </div>
   {/if}
+
+  <!-- 언어 고르기 (오른쪽 위 지도 종류 버튼 아래) -->
+  <details class="overlay lang-pick">
+    <summary aria-label="Language / 언어">🌐 {LANGS.find((l) => l.id === $lang)?.label}</summary>
+    <div class="lang-list" role="radiogroup" aria-label="Language">
+      {#each LANGS as l}
+        <button
+          role="radio"
+          aria-checked={$lang === l.id}
+          class:on={$lang === l.id}
+          lang={l.html}
+          on:click={(e) => {
+            lang.set(l.id);
+            e.currentTarget.closest('details')?.removeAttribute('open');
+          }}>{l.label}</button>
+      {/each}
+    </div>
+  </details>
 
   <!-- 처음 방문할 때만 잠깐 보이는 안내 -->
   {#if showHint}
     <div class="overlay bottom-right hint-card" role="status">
-      <small>점이나 바다를 누르면 물때·날씨가 나와요</small>
+      <small>{$t('점이나 바다를 누르면 물때·날씨가 나와요')}</small>
     </div>
   {/if}
 </main>
@@ -778,6 +796,54 @@
   .alert-pop .note { color: var(--c-text-2); }
   .alert-pop small { color: var(--c-muted); font-size: 10px; line-height: 1.4; display: block; }
   .alert-pop a { color: var(--c-link); }
+  .lang-pick {
+    top: 64px;
+    right: 10px;
+    pointer-events: auto;
+  }
+  .lang-pick summary {
+    list-style: none;
+    cursor: pointer;
+    background: var(--c-panel);
+    color: var(--c-text);
+    border: 1px solid var(--c-border);
+    border-radius: 14px;
+    padding: 5px 10px;
+    min-height: 32px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 2px 12px var(--c-shadow);
+    white-space: nowrap;
+  }
+  .lang-pick summary::-webkit-details-marker { display: none; }
+  .lang-pick summary:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
+  .lang-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    display: flex;
+    flex-direction: column;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 6px 24px var(--c-shadow);
+    min-width: 110px;
+  }
+  .lang-list button {
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    color: var(--c-text-2);
+    background: transparent;
+    border: none;
+    padding: 9px 12px;
+    min-height: 40px;
+    cursor: pointer;
+  }
+  .lang-list button:hover { background: var(--c-surface-2); }
+  .lang-list button.on { color: var(--c-text); font-weight: 700; background: var(--c-surface-2); }
+  .lang-list button:focus-visible { outline: 2px solid #ffb800; outline-offset: -2px; }
   .legend-card {
     background: var(--c-panel);
     backdrop-filter: blur(10px);
@@ -785,7 +851,7 @@
     padding: 6px 12px;
     box-shadow: 0 2px 12px var(--c-shadow);
     pointer-events: auto;
-    max-width: calc(100vw - 32px);
+    max-width: min(460px, calc(100vw - 32px));
   }
   .legend-card summary {
     font-size: 11px;
@@ -907,6 +973,9 @@
     /* 휴대폰: 어종 버튼은 한 줄로 두고 옆으로 밀어 넘긴다 */
     /* 오른쪽 위 지도 종류 버튼(약 44px)과 겹치지 않게 */
     .species-bar { max-width: none; align-items: center; margin-right: 52px; }
+    /* 휴대폰: 언어 버튼은 오른쪽 아래, 목록은 위로 펼친다 (위쪽 줄과 겹치지 않게) */
+    .lang-pick { top: auto; bottom: 34px; right: 8px; }
+    .lang-pick .lang-list { top: auto; bottom: calc(100% + 6px); }
     .chips {
       flex-wrap: nowrap;
       overflow-x: auto;

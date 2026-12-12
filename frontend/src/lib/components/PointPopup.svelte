@@ -10,8 +10,9 @@
   import ShareButton from './ShareButton.svelte';
   import { pointLink } from '$lib/share';
   import { speciesId } from '$lib/fishing';
-  import { alertText, alertZones, pointAlerts } from '$lib/warnings';
+  import { alertZones, pointAlerts } from '$lib/warnings';
   import { getLunarInfo } from '$lib/lunar';
+  import { lang, placeName, stationName, t, zoneName } from '$lib/i18n';
 
   export let lat: number;
   export let lon: number;
@@ -62,7 +63,7 @@
       place = r.place;
       landByAddress = r.on_land;
     } catch (e: any) {
-      error = '날씨 정보를 불러오지 못했습니다.';
+      error = '날씨 정보를 불러오지 못했습니다.'; // 화면에서 번역
     } finally {
       loading = false;
       // 내용이 커졌으니 팝업 위치를 다시 맞추게 알린다 (화면 밖·버튼 줄 아래로 가려지지 않게)
@@ -75,23 +76,23 @@
 <div class="popup" class:fluid>
   <header>
     <div class="title-row">
-      <h3>{place ?? '선택한 지점'}</h3>
-      <ShareButton title="{place ?? '선택한 지점'} 바다 날씨" link={() => pointLink(lat, lon, $speciesId)} />
+      <h3>{place ? placeName($lang, place) : $t('선택한 지점')}</h3>
+      <ShareButton title={$t('{place} 바다 날씨', { place: place ? placeName($lang, place) : $t('선택한 지점') })} link={() => pointLink(lat, lon, $speciesId)} />
     </div>
-    <span class="coord">{fmt(lat, '북위 ', '남위 ')} · {fmt(lon, '동경 ', '서경 ')}</span>
+    <span class="coord">{fmt(lat, $t('북위 '), $t('남위 '))} · {fmt(lon, $t('동경 '), $t('서경 '))}</span>
   </header>
 
   <AlertBanner {alerts} />
 
   {#if loading}
-    <div class="state" role="status">날씨 불러오는 중…</div>
+    <div class="state" role="status">{$t('날씨 불러오는 중…')}</div>
   {:else if error}
-    <div class="state error" role="alert">{error}</div>
+    <div class="state error" role="alert">{$t(error)}</div>
   {:else if conditions}
-    <div class="now-tag">지금 기준</div>
+    <div class="now-tag">{$t('지금 기준')}</div>
     <WeatherBlock {conditions} showSea={!onLand} />
     {#if onLand}
-      <p class="note">육지라 수온·파고는 보여 주지 않습니다.</p>
+      <p class="note">{$t('육지라 수온·파고는 보여 주지 않습니다.')}</p>
     {:else}
       <FishIndex
         month={today.getMonth() + 1}
@@ -99,7 +100,7 @@
         region={nearest?.s.region ?? null}
         tier={lunarTier}
         {conditions}
-        alerts={alerts.map(alertText)}
+        alerts={alerts.map((z) => `${$t(z.kind)} · ${zoneName($lang, z.name)}`)}
         basis="지금 날씨 · 물때는 가장 가까운 관측소 해역 기준"
       />
     {/if}
@@ -108,18 +109,18 @@
   {#if nearest}
     <div class="nearest">
       <div>
-        <div class="near-label">가장 가까운 관측소</div>
+        <div class="near-label">{$t('가장 가까운 관측소')}</div>
         <div class="near-name">
           <span class="dot" style="background: {regionColor(nearest.s.region)}"></span>
-          {nearest.s.name}
+          {stationName($lang, nearest.s.code, nearest.s.name)}
           <span class="km">{nearest.km < 10 ? nearest.km.toFixed(1) : Math.round(nearest.km)}km</span>
         </div>
       </div>
-      <button class="tide-btn" on:click={() => dispatch('pickStation', nearest.s)}>물때 보기</button>
+      <button class="tide-btn" on:click={() => dispatch('pickStation', nearest.s)}>{$t('물때 보기')}</button>
     </div>
   {/if}
 
-  <p class="source">Open-Meteo 격자 예보값(약 10km 단위)이라 해안 가까이는 실제와 다를 수 있습니다. 만조·간조는 관측소에서만 볼 수 있습니다.</p>
+  <p class="source">{$t('Open-Meteo 격자 예보값(약 10km 단위)이라 해안 가까이는 실제와 다를 수 있습니다. 만조·간조는 관측소에서만 볼 수 있습니다.')}</p>
 </div>
 
 <style>

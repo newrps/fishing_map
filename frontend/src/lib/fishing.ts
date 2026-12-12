@@ -7,6 +7,7 @@
 import { writable } from 'svelte/store';
 import type { Conditions, Region, TideEvent } from './api';
 import type { Tier } from './lunar';
+import { ko, type Tr } from './i18n';
 
 /** 조류: strong=사리 쪽, weak=조금 쪽, medium=중간 물때, any=영향 적음 */
 type TidePref = 'strong' | 'medium' | 'weak' | 'any';
@@ -166,24 +167,24 @@ const TIER_NAME: Record<Tier, string> = {
   mushi: '무시'
 };
 
-function tideScore(pref: TidePref, tier: Tier): [number, string] {
-  const name = TIER_NAME[tier];
+function tideScore(pref: TidePref, tier: Tier, tr: Tr): [number, string] {
+  const name = tr(TIER_NAME[tier]);
   const weakSide = tier === 'jogeum' || tier === 'mushi';
   switch (pref) {
     case 'strong':
-      if (tier === 'sari' || tier === 'shoulder') return [1, `${name} · 조류가 잘 감`];
-      if (weakSide) return [-1, `${name} · 조류가 약함`];
+      if (tier === 'sari' || tier === 'shoulder') return [1, tr('{name} · 조류가 잘 감', { name })];
+      if (weakSide) return [-1, tr('{name} · 조류가 약함', { name })];
       return [0, name];
     case 'weak':
-      if (weakSide) return [1, `${name} · 조류가 약해 바닥 공략 좋음`];
-      if (tier === 'sari' || tier === 'shoulder') return [-1, `${name} · 조류가 셈`];
+      if (weakSide) return [1, tr('{name} · 조류가 약해 바닥 공략 좋음', { name })];
+      if (tier === 'sari' || tier === 'shoulder') return [-1, tr('{name} · 조류가 셈', { name })];
       return [0, name];
     case 'medium':
-      if (tier === 'normal' || tier === 'shoulder') return [1, `${name} · 조류가 적당함`];
-      if (weakSide) return [-1, `${name} · 조류가 약함`];
-      return [0, `${name} · 조류가 셈`];
+      if (tier === 'normal' || tier === 'shoulder') return [1, tr('{name} · 조류가 적당함', { name })];
+      if (weakSide) return [-1, tr('{name} · 조류가 약함', { name })];
+      return [0, tr('{name} · 조류가 셈', { name })];
     case 'any':
-      return [0, `${name} · 물때 영향 적음`];
+      return [0, tr('{name} · 물때 영향 적음', { name })];
   }
 }
 
@@ -203,7 +204,10 @@ export function assess(opts: {
   alerts?: string[];
   /** 그날 날짜 (금어기 확인용). 없으면 금어기를 보지 않는다 */
   date?: Date;
+  /** 이유 문장 번역 (기본 한국어) */
+  tr?: Tr;
 }): Assessment {
+  const tr = opts.tr ?? ko;
   const sp = findSpecies(opts.speciesId);
   const c = opts.conditions;
   const reasons: Reason[] = [];
@@ -218,13 +222,13 @@ export function assess(opts: {
   const closed = sp && opts.date ? closedOn(sp.id, opts.date) : null;
   if (closed) {
     danger = true;
-    reasons.push({ text: `금어기 ${closed.text} · 포획 금지`, tone: 'bad' });
+    reasons.push({ text: tr('금어기 {period} · 포획 금지', { period: tr(closed.text) }), tone: 'bad' });
   }
 
   // 0. 기상특보
   for (const a of opts.alerts ?? []) {
     danger = true;
-    reasons.push({ text: `${a} 발효 중`, tone: 'bad' });
+    reasons.push({ text: tr('{alert} 발효 중', { alert: a }), tone: 'bad' });
   }
 
   // 1. 안전
@@ -232,23 +236,23 @@ export function assess(opts: {
   const windKmh = c?.wind_speed_max ?? c?.wind_speed ?? null;
   const waveRaw = c?.wave_height_max ?? c?.wave_height ?? null;
   const usesMax = c?.wind_speed_max != null || c?.wave_height_max != null;
-  const pre = usesMax ? '낮 최대 ' : '';
+  const pre = usesMax ? tr('낮 최대 ') : '';
   const windMs = windKmh != null ? r1(windKmh / 3.6) : null;
   const wave = waveRaw != null ? r1(waveRaw) : null;
   if (windMs != null && windMs >= DANGER_WIND_MS) {
     danger = true;
-    reasons.push({ text: `${pre}바람 ${windMs}m/s · 위험`, tone: 'bad' });
+    reasons.push({ text: pre + tr('바람 {v}m/s · 위험', { v: windMs }), tone: 'bad' });
   }
   if (wave != null && wave >= DANGER_WAVE_M) {
     danger = true;
-    reasons.push({ text: `${pre}파고 ${wave}m · 갯바위·배 위험`, tone: 'bad' });
+    reasons.push({ text: pre + tr('파고 {v}m · 갯바위·배 위험', { v: wave }), tone: 'bad' });
   }
 
   // 2. 시즌
   if (sp) {
-    if (sp.peak.includes(opts.month)) add(2, `${opts.month}월 제철`);
-    else if (sp.shoulder.includes(opts.month)) add(0, `${opts.month}월 시즌 앞뒤`);
-    else add(-2, `${opts.month}월 비시즌`);
+    if (sp.peak.includes(opts.month)) add(2, tr('{m}월 제철', { m: opts.month }));
+    else if (sp.shoulder.includes(opts.month)) add(0, tr('{m}월 시즌 앞뒤', { m: opts.month }));
+    else add(-2, tr('{m}월 비시즌', { m: opts.month }));
   }
 
   // 3. 수온
@@ -256,46 +260,46 @@ export function assess(opts: {
   if (sp && sst != null) {
     const [lo, hi] = sp.sst;
     const t = r1(sst);
-    if (t >= lo && t <= hi) add(2, `수온 ${t}° 적정 (${lo}~${hi}°)`);
-    else if (t >= lo - 2 && t <= hi + 2) add(0, `수온 ${t}° 약간 ${t < lo ? '낮음' : '높음'} (적정 ${lo}~${hi}°)`);
-    else add(-2, `수온 ${t}° ${t < lo ? '낮음' : '높음'} (적정 ${lo}~${hi}°)`);
+    if (t >= lo && t <= hi) add(2, tr('수온 {t}° 적정 ({lo}~{hi}°)', { t, lo, hi }));
+    else if (t >= lo - 2 && t <= hi + 2) add(0, tr(t < lo ? '수온 {t}° 약간 낮음 (적정 {lo}~{hi}°)' : '수온 {t}° 약간 높음 (적정 {lo}~{hi}°)', { t, lo, hi }));
+    else add(-2, tr(t < lo ? '수온 {t}° 낮음 (적정 {lo}~{hi}°)' : '수온 {t}° 높음 (적정 {lo}~{hi}°)', { t, lo, hi }));
   }
 
   // 4. 물때
   if (opts.tier) {
-    const [pts, text] = tideScore(sp?.tide ?? 'medium', opts.tier);
+    const [pts, text] = tideScore(sp?.tide ?? 'medium', opts.tier, tr);
     add(pts, text);
   }
 
   // 5. 바람
   if (windMs != null && !danger) {
-    if (windMs < 4) add(1, `${pre}바람 ${windMs}m/s 약함`);
-    else if (windMs >= 8) add(-1, `${pre}바람 ${windMs}m/s 강함`);
+    if (windMs < 4) add(1, pre + tr('바람 {v}m/s 약함', { v: windMs }));
+    else if (windMs >= 8) add(-1, pre + tr('바람 {v}m/s 강함', { v: windMs }));
   }
 
   // 6. 파도·물 상태
   if (wave != null && wave < DANGER_WAVE_M) {
     switch (sp?.water ?? null) {
       case 'rough':
-        if (wave >= 0.5 && wave <= 1.5) add(1, `${pre}파고 ${wave}m · 적당한 파도로 물색 흐림`);
-        else if (wave < 0.3) add(0, `${pre}파고 ${wave}m · 너무 잔잔함`);
+        if (wave >= 0.5 && wave <= 1.5) add(1, pre + tr('파고 {v}m · 적당한 파도로 물색 흐림', { v: wave }));
+        else if (wave < 0.3) add(0, pre + tr('파고 {v}m · 너무 잔잔함', { v: wave }));
         break;
       case 'clear':
-        if (wave < 0.8) add(1, `${pre}파고 ${wave}m · 잔잔해 물이 맑을 때`);
-        else if (wave >= 1.2) add(-1, `${pre}파고 ${wave}m · 물색이 흐려짐`);
+        if (wave < 0.8) add(1, pre + tr('파고 {v}m · 잔잔해 물이 맑을 때', { v: wave }));
+        else if (wave >= 1.2) add(-1, pre + tr('파고 {v}m · 물색이 흐려짐', { v: wave }));
         break;
       case 'calm':
-        if (wave < 0.5) add(1, `${pre}파고 ${wave}m · 잔잔함`);
-        else if (wave >= 1) add(-1, `${pre}파고 ${wave}m · 일렁임`);
+        if (wave < 0.5) add(1, pre + tr('파고 {v}m · 잔잔함', { v: wave }));
+        else if (wave >= 1) add(-1, pre + tr('파고 {v}m · 일렁임', { v: wave }));
         break;
       default:
-        if (wave >= 1.5) add(-1, `${pre}파고 ${wave}m · 높음`);
+        if (wave >= 1.5) add(-1, pre + tr('파고 {v}m · 높음', { v: wave }));
     }
   }
 
   // 7. 주 해역
   if (sp && opts.region && !sp.regions.includes(opts.region)) {
-    add(-1, `주 해역 아님 (주로 ${sp.regions.join('·')})`);
+    add(-1, tr('주 해역 아님 (주로 {regions})', { regions: sp.regions.map((r) => tr(r)).join('·') }));
   }
 
   let grade: Grade;
@@ -375,7 +379,8 @@ export interface BiteWindows {
 export function biteWindows(
   events: TideEvent[],
   speciesIdValue: string,
-  sun: { rise: number; set: number } | null
+  sun: { rise: number; set: number } | null,
+  tr: Tr = ko
 ): BiteWindows {
   const sp = findSpecies(speciesIdValue);
   const exts = tideExtremes(events);
@@ -397,11 +402,11 @@ export function biteWindows(
     night: '밤',
     lowlight: '해 뜰·질 무렵과 밤'
   };
-  const tideLabel = flood ? '들물' : '물이 움직이는 때';
+  const tideLabel = tr(flood ? '들물' : '물이 움직이는 때');
   if (!sun) return { spans: moving, basis: tideLabel };
   return {
     spans: intersect(moving, timeSpans(pref, sun.rise, sun.set)),
-    basis: `${label[pref]} + ${tideLabel}`
+    basis: `${tr(label[pref])} + ${tideLabel}`
   };
 }
 

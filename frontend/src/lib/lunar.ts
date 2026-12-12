@@ -100,3 +100,17 @@ export function tideClass(lunarD: number, region: Region = '서해'): LunarInfo 
 export function getLunarInfo(date: Date, region: Region = '서해'): LunarInfo {
   return tideClass(lunarDay(date), region);
 }
+
+/** 물때 표기 (한국어는 "7물"·"조금" 그대로, 다른 언어는 조류 세기 + 물 번호) */
+export function mulLabel(l: 'ko' | 'en' | 'ja' | 'zh', mul: string, tier: Tier | null): string {
+  if (l === 'ko' || !mul || !tier) return mul;
+  const name: Record<Tier, Record<'en' | 'ja' | 'zh', string>> = {
+    sari: { en: 'Spring tide', ja: '大潮', zh: '大潮' },
+    shoulder: { en: 'Near spring', ja: '中潮', zh: '中潮' },
+    normal: { en: 'Mid tide', ja: '中潮', zh: '中潮' },
+    jogeum: { en: 'Neap tide', ja: '小潮', zh: '小潮' },
+    mushi: { en: 'After neap', ja: '長潮', zh: '小潮后' }
+  };
+  const n = mul.match(/^(\d+)물$/);
+  return n ? `${name[tier][l]} · ${n[1]}` : name[tier][l];
+}

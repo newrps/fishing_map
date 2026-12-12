@@ -1,6 +1,7 @@
 <script lang="ts">
   // 공유 버튼: 휴대폰은 공유 창, PC는 링크 복사. 복사도 안 되면 주소를 보여 준다
   import { shareOrCopy } from '$lib/share';
+  import { t } from '$lib/i18n';
 
   export let title: string;
   /** 누르는 순간의 링크 (지금 고른 날짜·어종을 반영) */
@@ -25,14 +26,14 @@
 </script>
 
 <span class="share">
-  <button type="button" on:click={onClick} aria-label="{title} 공유">
+  <button type="button" on:click={onClick} aria-label={$t('{title} 공유', { title })}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-    공유
+    {$t('공유')}
   </button>
   {#if status === 'copied'}
-    <span class="msg" role="status">링크를 복사했어요</span>
+    <span class="msg" role="status">{$t('링크를 복사했어요')}</span>
   {:else if status === 'failed' && fallbackUrl}
-    <input class="url" readonly value={fallbackUrl} on:focus={(e) => e.currentTarget.select()} aria-label="공유 링크" />
+    <input class="url" readonly value={fallbackUrl} on:focus={(e) => e.currentTarget.select()} aria-label={$t('공유 링크')} />
   {/if}
 </span>
 

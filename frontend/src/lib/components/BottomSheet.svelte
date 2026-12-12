@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n';
   // 휴대폰용 하단 시트. 손잡이를 끌어 높이를 바꾸고, 놓으면 가까운 높이(작게/중간/크게)에 붙는다.
   // 아래로 많이 끌면 닫힌다. 지도는 시트 위쪽에 계속 보인다.
   import { createEventDispatcher, onMount } from 'svelte';
@@ -69,7 +70,7 @@
   >
     <button
       class="handle"
-      aria-label="시트 높이 조절 (위아래 화살표)"
+      aria-label={$t('시트 높이 조절 (위아래 화살표)')}
       on:pointerdown={onDown}
       on:pointermove={onMove}
       on:pointerup={onUp}
@@ -78,7 +79,7 @@
     >
       <span></span>
     </button>
-    <button class="close" aria-label="닫기" on:click={() => dispatch('close')}>×</button>
+    <button class="close" aria-label={$t('닫기')} on:click={() => dispatch('close')}>×</button>
     <div class="body">
       <slot />
     </div>

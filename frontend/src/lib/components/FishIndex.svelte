@@ -4,6 +4,7 @@
   import type { Conditions, Region } from '$lib/api';
   import type { Tier } from '$lib/lunar';
   import { GRADE_LABEL, LAW_SOURCE, LAW_URL, RULES, assess, findSpecies, speciesId } from '$lib/fishing';
+  import { t } from '$lib/i18n';
 
   export let month: number;
   export let region: Region | null = null;
@@ -16,19 +17,19 @@
   /** 그날 날짜 (금어기 확인) */
   export let date: Date = new Date();
 
-  $: result = assess({ speciesId: $speciesId, month, region, tier, conditions, alerts, date });
+  $: result = assess({ speciesId: $speciesId, month, region, tier, conditions, alerts, date, tr: $t });
   $: sp = findSpecies($speciesId);
   $: rule = sp ? RULES[sp.id] : undefined;
 </script>
 
-<section class="fish {result.grade}" aria-label="출조 지수">
+<section class="fish {result.grade}" aria-label={$t('출조 지수')}>
   <div class="head">
-    <span class="title">🎣 출조 지수</span>
-    <span class="hint">어종은 위 버튼에서 고릅니다</span>
+    <span class="title">🎣 {$t('출조 지수')}</span>
+    <span class="hint">{$t('어종은 위 버튼에서 고릅니다')}</span>
   </div>
   <div class="grade-row">
-    <span class="grade">{result.closed ? '금어기' : GRADE_LABEL[result.grade]}</span>
-    {#if sp}<span class="for">{sp.name} 기준</span>{:else}<span class="for">공통 기준 (바람·파고·물때)</span>{/if}
+    <span class="grade">{$t(result.closed ? '금어기' : GRADE_LABEL[result.grade])}</span>
+    {#if sp}<span class="for">{$t('{name} 기준', { name: $t(sp.name) })}</span>{:else}<span class="for">{$t('공통 기준 (바람·파고·물때)')}</span>{/if}
   </div>
   {#if result.reasons.length}
     <ul class="reasons">
@@ -39,13 +40,13 @@
   {/if}
   {#if sp}
     <p class="law">
-      {#if rule?.closed}<span class:shut={result.closed}>{result.closed ? '🚫 지금 금어기' : '📅 금어기'} {rule.closed.text}</span>{:else}<span>금어기 없음</span>{/if}
-      · {#if rule?.size}<span>📏 {rule.size} 방류</span>{:else}<span>금지체장 없음</span>{/if}
-      <br /><a href={LAW_URL} target="_blank" rel="noopener noreferrer">{LAW_SOURCE}</a> 기준 · 지역 고시가 따로 있을 수 있음
+      {#if rule?.closed}<span class:shut={result.closed}>{result.closed ? '🚫 ' + $t('지금 금어기') : '📅 ' + $t('금어기')} {$t(rule.closed.text)}</span>{:else}<span>{$t('금어기 없음')}</span>{/if}
+      · {#if rule?.size}<span>📏 {$t('{size} 방류', { size: $t(rule.size) })}</span>{:else}<span>{$t('금지체장 없음')}</span>{/if}
+      <br /><a href={LAW_URL} target="_blank" rel="noopener noreferrer">{$t(LAW_SOURCE)}</a> {$t('기준 · 지역 고시가 따로 있을 수 있음')}
     </p>
   {/if}
   <p class="foot">
-    {#if basis}{basis} · {/if}낚시인 경험 기준의 참고값입니다. 포인트·채비에 따라 다릅니다.
+    {#if basis}{$t(basis)} · {/if}{$t('낚시인 경험 기준의 참고값입니다. 포인트·채비에 따라 다릅니다.')}
   </p>
 </section>
 

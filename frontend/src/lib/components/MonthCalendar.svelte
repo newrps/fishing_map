@@ -1,7 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
   import type { Station, TideResponse, TideEvent, Conditions } from '$lib/api';
-  import { tideClass, lunarDay, REGION_SYSTEM } from '$lib/lunar';
+  import { tideClass, lunarDay, REGION_SYSTEM, mulLabel } from '$lib/lunar';
+  import { fmtDate, fmtMonth, lang, regionName, stationName, t, weekdayShort } from '$lib/i18n';
   import { GRADE_LABEL, assess, findSpecies, speciesId, type Grade } from '$lib/fishing';
 
   export let station: Station;
@@ -139,12 +140,13 @@
   });
 
   $: today = todayYMD();
-  $: monthLabel = `${viewYear}년 ${viewMonth + 1}월`;
+  $: monthLabel = fmtMonth($lang, viewYear, viewMonth + 1);
+  $: name = stationName($lang, station.code, station.name);
   $: isCurrentMonth = (() => {
     const t = new Date();
     return t.getFullYear() === viewYear && t.getMonth() === viewMonth;
   })();
-  const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  $: DOW = [0, 1, 2, 3, 4, 5, 6].map((i) => weekdayShort($lang, i));
 
   // 조차(그날 가장 높은 만조 - 가장 낮은 간조). 막대 길이는 이번 달 최대 조차 기준
   function range(t: TideResponse | null): number | null {
@@ -175,12 +177,12 @@
     let prev = -1;
     for (const d of days) {
       if (d !== prev + 1) {
-        if (start > 0) out.push(start === prev ? `${start}일` : `${start}~${prev}일`);
+        if (start > 0) out.push(start === prev ? $t('{d}일', { d: start }) : $t('{a}~{b}일', { a: start, b: prev }));
         start = d;
       }
       prev = d;
     }
-    if (start > 0) out.push(start === prev ? `${start}일` : `${start}~${prev}일`);
+    if (start > 0) out.push(start === prev ? $t('{d}일', { d: start }) : $t('{a}~{b}일', { a: start, b: prev }));
     return out;
   })();
 
@@ -202,51 +204,51 @@
 
   function cellLabel(cell: Cell, mul: string, ll: TideEvent | null): string {
     const d = cell.date;
-    let t = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
-    t += `, 출조 지수 ${GRADE_LABEL[gradeOf(cell, $speciesId)]}`;
-    if (mul) t += `, ${mul}`;
-    if (ll) t += `, 간조 ${ll.time} ${ll.level_cm}cm`;
-    if (cell.conditions?.weather_label) t += `, ${cell.conditions.weather_label}`;
-    return t;
+    let label = fmtDate($lang, d);
+    label += ', ' + $t('출조 지수 {g}', { g: $t(GRADE_LABEL[gradeOf(cell, $speciesId)]) });
+    if (mul) label += `, ${mul}`;
+    if (ll) label += ', ' + $t('간조 {time} {cm}cm', { time: ll.time, cm: ll.level_cm });
+    if (cell.conditions?.weather_label) label += `, ${$t(cell.conditions.weather_label)}`;
+    return label;
   }
 </script>
 
 <div class="backdrop" on:click={close} role="presentation"></div>
-<div class="modal" role="dialog" aria-modal="true" aria-label="{station.name} 한 달 물때">
+<div class="modal" role="dialog" aria-modal="true" aria-label={$t('{name} 한 달 물때', { name })}>
   <header>
     <div class="title">
-      <span class="station">{station.name}</span>
-      <span class="region">{station.region}</span>
+      <span class="station">{name}</span>
+      <span class="region">{regionName($lang, station.region)}</span>
     </div>
-    <button class="close" on:click={close} aria-label="닫기">✕</button>
+    <button class="close" on:click={close} aria-label={$t('닫기')}>✕</button>
   </header>
 
   <div class="month-nav">
-    <button class="nav-btn" on:click={prevMonth} aria-label="이전 달">‹</button>
+    <button class="nav-btn" on:click={prevMonth} aria-label={$t('이전 달')}>‹</button>
     <span class="month-label" aria-live="polite">{monthLabel}</span>
-    <button class="nav-btn" on:click={nextMonth} aria-label="다음 달">›</button>
+    <button class="nav-btn" on:click={nextMonth} aria-label={$t('다음 달')}>›</button>
     {#if !isCurrentMonth}
-      <button class="today-btn" on:click={gotoCurrentMonth}>오늘</button>
+      <button class="today-btn" on:click={gotoCurrentMonth}>{$t('오늘')}</button>
     {/if}
   </div>
 
   <div class="summary" aria-live="polite">
     {#if lowestDay}
       <span>
-        <b>물이 가장 많이 빠지는 날</b>
-        {lowestDay.c.date.getDate()}일({DOW[lowestDay.c.date.getDay()]}) {lowestDay.ll.time}
+        <b>{$t('물이 가장 많이 빠지는 날')}</b>
+        {fmtDate($lang, lowestDay.c.date)} {lowestDay.ll.time}
         <em class:minus={lowestDay.ll.level_cm < 0}>{lowestDay.ll.level_cm}cm</em>
-        {#if !loadedAll}<small>(불러오는 중)</small>{/if}
+        {#if !loadedAll}<small>({$t('불러오는 중')})</small>{/if}
       </span>
     {:else}
-      <span class="muted">물때 불러오는 중…</span>
+      <span class="muted">{$t('물때 불러오는 중…')}</span>
     {/if}
     {#if sariRanges.length}
-      <span><b class="sari">사리</b> {sariRanges.join(', ')}</span>
+      <span><b class="sari">{$t('사리')}</b> {sariRanges.join(', ')}</span>
     {/if}
     <span class="fish-pick">
-      <b class="good">🎣 {spName ?? '어종 전체'} 출조 좋은 날</b>
-      {goodDays.length ? goodDays.map((d) => `${d}일`).join(', ') : '없음'}
+      <b class="good">🎣 {$t('{name} 출조 좋은 날', { name: spName ? $t(spName) : $t('어종 전체') })}</b>
+      {goodDays.length ? goodDays.map((d) => $t('{d}일', { d })).join(', ') : $t('없음')}
     </span>
   </div>
 
@@ -273,7 +275,7 @@
         class:sat={dow === 6}
         class:prime={lun.isFishingPrime && cell.inMonth}
         disabled={!cell.inMonth}
-        aria-label={cell.inMonth ? cellLabel(cell, lun.mul, ll) : undefined}
+        aria-label={cell.inMonth ? cellLabel(cell, mulLabel($lang, lun.mul, lun.tier), ll) : undefined}
         aria-current={isToday ? 'date' : undefined}
         on:click={() => cell.inMonth && pick(cell.ymd)}
         style={lun.badgeColor ? `--phase: ${lun.badgeColor}` : ''}
@@ -282,7 +284,7 @@
           <span class="day">{cell.date.getDate()}</span>
           {#if cell.inMonth}
             {@const g = gradeOf(cell, $speciesId)}
-            <span class="fdot {g}" title="출조 지수 {GRADE_LABEL[g]}" aria-hidden="true"></span>
+            <span class="fdot {g}" title={$t('출조 지수 {g}', { g: $t(GRADE_LABEL[g]) })} aria-hidden="true"></span>
           {/if}
           {#if cell.inMonth && cell.conditions?.weather_emoji}
             <span class="wx" title={cell.conditions.weather_label}>{cell.conditions.weather_emoji}</span>
@@ -290,8 +292,8 @@
         </div>
         {#if cell.inMonth}
           <div class="phase">
-            {#if lun.mul}<span class="mul">{lun.mul}</span>{/if}
-            {#if lun.day}<span class="lunar">음{lun.day}</span>{/if}
+            {#if lun.mul}<span class="mul">{mulLabel($lang, lun.mul, lun.tier)}</span>{/if}
+            {#if lun.day}<span class="lunar">{$t('음{d}', { d: lun.day })}</span>{/if}
           </div>
           {#if cell.loading}
             <span class="skeleton" aria-hidden="true"></span>
@@ -303,7 +305,7 @@
             <span class="low-cm" class:tiny={ll.level_cm < 50} class:minus={ll.level_cm < 0}>{ll.level_cm}cm</span>
           {/if}
           {#if r !== null}
-            <span class="range" title="조차 {r}cm" aria-hidden="true">
+            <span class="range" title={$t('조차 {r}cm', { r })} aria-hidden="true">
               <i style="width: {Math.max(8, (r / maxRange) * 100)}%"></i>
             </span>
           {/if}
@@ -314,26 +316,26 @@
 
   <footer class="legend">
     {#if REGION_SYSTEM[station.region] === '7물때식'}
-      <span><i style="background:#E53935"></i>사리(6·7·8물)</span>
-      <span><i style="background:#FB8C00"></i>어깨(4·5·9물)</span>
-      <span><i style="background:#1E88E5"></i>조금</span>
-      <span><i style="background:#64B5F6"></i>무시</span>
+      <span><i style="background:#E53935"></i>{$t('사리(6·7·8물)')}</span>
+      <span><i style="background:#FB8C00"></i>{$t('어깨(4·5·9물)')}</span>
+      <span><i style="background:#1E88E5"></i>{$t('조금')}</span>
+      <span><i style="background:#64B5F6"></i>{$t('무시')}</span>
     {:else}
-      <span><i style="background:#E53935"></i>사리(7·8·9물)</span>
-      <span><i style="background:#FB8C00"></i>어깨(5·6·10물)</span>
-      <span><i style="background:#1E88E5"></i>조금</span>
+      <span><i style="background:#E53935"></i>{$t('사리(7·8·9물)')}</span>
+      <span><i style="background:#FB8C00"></i>{$t('어깨(5·6·10물)')}</span>
+      <span><i style="background:#1E88E5"></i>{$t('조금')}</span>
     {/if}
-    <span><i class="bar"></i>조차(물 높낮이 차이)</span>
+    <span><i class="bar"></i>{$t('조차(물 높낮이 차이)')}</span>
     <span class="fish-legend">
-      출조 지수{spName ? `(${spName})` : ''}
-      <i class="fdot good"></i>좋음 <i class="fdot fair"></i>보통 <i class="fdot poor"></i>별로 <i class="fdot danger"></i>주의·금어기
+      {$t('출조 지수')}{spName ? ` (${$t(spName)})` : ''}
+      <i class="fdot good"></i>{$t('좋음')} <i class="fdot fair"></i>{$t('보통')} <i class="fdot poor"></i>{$t('별로')} <i class="fdot danger"></i>{$t('주의·금어기')}
     </span>
     <span class="region-note">
-      시간·cm = 가장 낮은 간조 ·
+      {$t('시간·cm = 가장 낮은 간조')} ·
       {#if station.region === '동해'}
-        8물때식 (동해 조차 작음)
+        {$t('8물때식 (동해 조차 작음)')}
       {:else}
-        {REGION_SYSTEM[station.region]} ({station.region})
+        {$t(REGION_SYSTEM[station.region])} ({regionName($lang, station.region)})
       {/if}
     </span>
   </footer>

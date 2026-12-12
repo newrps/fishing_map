@@ -6,6 +6,7 @@
   import type { TideEvent } from '$lib/api';
   import { tideExtremes, type BiteWindows } from '$lib/fishing';
   import { fmtMin } from '$lib/sun';
+  import { t } from '$lib/i18n';
 
   export let events: TideEvent[] = [];
   export let isToday = false;
@@ -71,7 +72,7 @@
   function fmtDur(min: number): string {
     const h = Math.floor(min / 60);
     const m = min % 60;
-    return h ? `${h}시간 ${m}분` : `${m}분`;
+    return h ? $t('{h}시간 {m}분', { h, m }) : $t('{m}분', { m });
   }
   const color = (kind: string) => (kind === 'high' ? '#1E88E5' : '#EF6C00');
 </script>
@@ -80,14 +81,14 @@
   <figure class="curve">
     {#if isToday}
       <figcaption>
-        지금 약 <strong>{Math.round(nowLevel)}cm</strong>
-        <span class="trend" class:rising>{rising ? '↑ 들물' : '↓ 날물'}</span>
+        {$t('지금 약')} <strong>{Math.round(nowLevel)}cm</strong>
+        <span class="trend" class:rising>{rising ? '↑ ' + $t('들물') : '↓ ' + $t('날물')}</span>
         {#if next}
-          · 다음 {next.kind === 'high' ? '만조' : '간조'}까지 {fmtDur(untilNext)}
+          · {$t(next.kind === 'high' ? '다음 만조까지 {d}' : '다음 간조까지 {d}', { d: fmtDur(untilNext) })}
         {/if}
       </figcaption>
     {/if}
-    <svg viewBox="0 0 {W} {H}" role="img" aria-label="하루 물높이 곡선 (만조·간조 시각으로 그린 근사)">
+    <svg viewBox="0 0 {W} {H}" role="img" aria-label={$t('하루 물높이 곡선 (만조·간조 시각으로 그린 근사)')}>
       <defs>
         <linearGradient id="tide-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#0077BE" stop-opacity="0.35" />
@@ -97,7 +98,7 @@
 
       {#each [0, 6, 12, 18, 24] as h}
         <line x1={x(h * 60)} x2={x(h * 60)} y1={PAD.top - 8} y2={H - PAD.bottom} class="grid" />
-        <text x={x(h * 60)} y={H - 3} class="tick" text-anchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>{h}시</text>
+        <text x={x(h * 60)} y={H - 3} class="tick" text-anchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>{$t('{h}시', { h })}</text>
       {/each}
 
       {#if sun}
@@ -132,18 +133,18 @@
     {#if bite}
       <p class="bite-line">
         <i aria-hidden="true"></i>
-        <b>입질 시간대</b>
+        <b>{$t('입질 시간대')}</b>
         {#if bite.spans.length}
           {bite.spans.map(([s, e]) => `${fmtMin(s)}~${fmtMin(e)}`).join(', ')}
         {:else}
-          이날은 겹치는 시간이 없습니다
+          {$t('이날은 겹치는 시간이 없습니다')}
         {/if}
         <small>({bite.basis})</small>
       </p>
     {/if}
     <p class="note">
-      만조·간조 시각으로 그린 근사 곡선입니다.
-      {#if sun}회색은 밤 (일출 {fmtMin(sun.rise)} · 일몰 {fmtMin(sun.set)}){/if}
+      {$t('만조·간조 시각으로 그린 근사 곡선입니다.')}
+      {#if sun}{$t('회색은 밤 (일출 {rise} · 일몰 {set})', { rise: fmtMin(sun.rise), set: fmtMin(sun.set) })}{/if}
     </p>
   </figure>
 {/if}

@@ -10,6 +10,7 @@
   import FishAreaLayer from './FishAreaLayer.svelte';
   import { GRADE_COLOR, GRADE_LABEL, type Assessment } from '$lib/fishing';
   import type { SeaGrid } from '$lib/seamap';
+  import { lang, regionName, stationName, t } from '$lib/i18n';
 
   export let stations: Station[] = [];
   export let selected: Station | null = null;
@@ -83,15 +84,38 @@
     }
   }
   $: if (map) stationGrades, speciesRegions, warnedCodes, restyleMarkers();
+  // 좋은 곳 목록·특보 표시가 생기면 위쪽 줄이 길어지므로 열린 팝업 위치를 다시 맞춘다
+  $: if (map) stationGrades, warnedCodes, $lang, relayoutPopup();
   const WARN_RING = '#C62828';
   function markerRing(code: string, sel: boolean): { color: string; weight: number } {
     if (sel) return { color: SELECTED_RING, weight: markerWeight(true) };
     if (warnedCodes.has(code)) return { color: WARN_RING, weight: markerWeight(false) + 1 };
     return { color: '#fff', weight: markerWeight(false) };
   }
+  // 지도 종류 선택 상자: 언어가 바뀌면 이름을 바꿔 다시 만든다
+  let layerKeys: string[] = [];
+  let allLayers: { base: Record<string, any>; seamark: any } | null = null;
+  let layerControl: any = null;
+  function buildLayerControl() {
+    if (!map || !L || !allLayers) return;
+    layerControl?.remove();
+    const base: Record<string, any> = {};
+    for (const [k, v] of Object.entries(allLayers.base)) base[$t(k)] = v;
+    layerControl = L.control
+      .layers(base, { [$t('해도 (등대·표지)')]: allLayers.seamark }, { position: 'topright', collapsed: true })
+      .addTo(map);
+  }
+  $: $lang, buildLayerControl();
+
   let popupEl: HTMLDivElement;        // Svelte 컴포넌트가 마운트되는 컨테이너
+  function topOverlayBottom(): number {
+    const el = document.querySelector('.overlay.top-left');
+    const mapTop = mapEl?.getBoundingClientRect().top ?? 0;
+    return el ? Math.round(el.getBoundingClientRect().bottom - mapTop + 12) : 170;
+  }
+
   function popupMaxHeight(): number {
-    return Math.max(320, (map?.getSize().y ?? 800) - 250);
+    return Math.max(320, (map?.getSize().y ?? 800) - topOverlayBottom() - 80);
   }
 
   // 관측소 팝업(StationPopup) 또는 지점 팝업(PointPopup)
@@ -176,7 +200,8 @@
       minWidth: 300,
       className: 'station-popup',
       offset: [0, -6],
-      autoPanPaddingTopLeft: [16, 170],
+      // 위쪽 버튼 줄(언어·어종에 따라 높이가 바뀜) 아래로 팝업이 오게 실제 높이를 잰다
+      autoPanPaddingTopLeft: [16, topOverlayBottom()],
       autoPanPaddingBottomRight: [16, 60]
     })
       .setLatLng([lat, lon])
@@ -226,6 +251,7 @@
       baseLayers['VWorld 백지도'] = vworldWhite;
       baseLayers['VWorld 다크'] = vworldMidnight;
       baseLayers['VWorld 위성'] = vworldSatellite;
+      layerKeys = ['VWorld 일반', 'VWorld 백지도', 'VWorld 다크', 'VWorld 위성'];
       vworldBase.addTo(map);
     }
 
@@ -245,12 +271,8 @@
       className: 'seamark-layer'
     }).addTo(map);
 
-    L.control
-      .layers(baseLayers, { '해도 (등대·표지)': seamark }, {
-        position: 'topright',
-        collapsed: true
-      })
-      .addTo(map);
+    allLayers = { base: baseLayers, seamark };
+    buildLayerControl();
 
     // 팝업 컨테이너 (Svelte 컴포넌트 마운트용)
     popupEl = document.createElement('div');
@@ -314,7 +336,8 @@
       if (!isMobile) {
         hit.bindTooltip(() => {
           const a = stationGrades?.[s.code];
-          return a ? `${s.name} (${s.region}) · 출조 지수 ${GRADE_LABEL[a.grade]}` : `${s.name} (${s.region})`;
+          const nm = `${stationName($lang, s.code, s.name)} (${regionName($lang, s.region)})`;
+          return a ? `${nm} · ${$t('출조 지수 {g}', { g: $t(GRADE_LABEL[a.grade]) })}` : nm;
         }, {
           direction: 'top',
           offset: [0, -8]
@@ -377,7 +400,11 @@
   // 내용이 바뀐 뒤 Leaflet 팝업의 높이 제한(넘치면 안에서 스크롤)과 위치를 다시 맞춘다
   async function relayoutPopup() {
     await tick();
-    if (leafletPopup && map?.hasLayer(leafletPopup)) leafletPopup.update();
+    if (!leafletPopup || !map?.hasLayer(leafletPopup)) return;
+    // 위쪽 버튼 줄 높이는 언어·어종·좋은 곳 목록에 따라 바뀌므로 매번 다시 잰다
+    leafletPopup.options.autoPanPaddingTopLeft = [16, topOverlayBottom()];
+    leafletPopup.options.maxHeight = popupMaxHeight();
+    leafletPopup.update();
   }
 
   async function handleSelectionChange(station: Station) {
@@ -385,8 +412,10 @@
     const markerPx = map.project([station.lat, station.lon], targetZoom);
     // 팝업(PC)은 마커 위쪽으로 열리므로 마커를 아래로 보내 공간을 만들고,
     // 시트(휴대폰)는 화면 아래를 덮으므로 마커를 시트 위 지도의 가운데로 올린다.
-    // PC 팝업은 물때 곡선이 들어가 약 600px 높이라, 마커를 충분히 아래로 내린다
-    const shift = isMobile ? -(mapEl.clientHeight * SHEET_RATIO) / 2 : Math.min(260, mapEl.clientHeight * 0.3);
+    // PC 팝업은 마커 위로 최대 popupMaxHeight만큼 펼쳐지므로, 팝업 위끝이 위쪽 버튼 줄 아래에 오게 마커를 내린다
+    const h = mapEl.clientHeight;
+    const markerY = Math.min(h - 40, topOverlayBottom() + popupMaxHeight() + 30);
+    const shift = isMobile ? -(h * SHEET_RATIO) / 2 : Math.max(0, markerY - h / 2);
     const offsetCenter = map.unproject(markerPx.subtract([0, shift]), targetZoom);
     map.flyTo(offsetCenter, targetZoom, { duration: 0.6 });
 
@@ -443,7 +472,8 @@
       className: 'station-popup',
       // 팝업 꼬리가 점을 덮지 않게 점 위쪽에서 열기
       offset: [0, -6],
-      autoPanPaddingTopLeft: [16, 170],
+      // 위쪽 버튼 줄(언어·어종에 따라 높이가 바뀜) 아래로 팝업이 오게 실제 높이를 잰다
+      autoPanPaddingTopLeft: [16, topOverlayBottom()],
       autoPanPaddingBottomRight: [16, 60]
     })
       .setLatLng([station.lat, station.lon])
@@ -467,7 +497,7 @@
   />
 {/if}
 
-<BottomSheet open={sheetOpen} label={selected ? `${selected.name} 물때` : '관측소 물때'} on:close={closeSheet}>
+<BottomSheet open={sheetOpen} label={selected ? $t('{name} 물때', { name: stationName($lang, selected.code, selected.name) }) : $t('관측소 물때')} on:close={closeSheet}>
   <div bind:this={sheetBody}></div>
 </BottomSheet>
 

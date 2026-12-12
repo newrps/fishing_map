@@ -1,6 +1,7 @@
 <script lang="ts">
   // 기온·수온·바람·파고 칸. 관측소 팝업과 지도 아무 곳 팝업이 함께 쓴다.
   import type { Conditions } from '$lib/api';
+  import { t } from '$lib/i18n';
 
   export let conditions: Conditions;
   /** 오늘이 아닌 날짜를 보다가 실시간 값을 보여 줄 때 "현재 (실시간)" 표시 */
@@ -45,17 +46,17 @@
 
   <div class="now">
     {#if conditions.source === 'forecast'}
-      <div class="live-tag forecast">📅 이 날짜의 예보</div>
+      <div class="live-tag forecast">📅 {$t('이 날짜의 예보')}</div>
     {:else if conditions.source === 'archive'}
-      <div class="live-tag archive">📊 이 날짜의 기록</div>
+      <div class="live-tag archive">📊 {$t('이 날짜의 기록')}</div>
     {:else if liveTag}
-      <div class="live-tag">🟢 현재 (실시간)</div>
+      <div class="live-tag">🟢 {$t('현재 (실시간)')}</div>
     {/if}
     <div class="now-cell">
       <span class="emo">{conditions.weather_emoji}</span>
       <div>
         <div class="big">{conditions.temperature?.toFixed(1) ?? '—'}°</div>
-        <div class="lbl">{conditions.weather_label}</div>
+        <div class="lbl">{$t(conditions.weather_label)}</div>
       </div>
     </div>
     {#if showSea}
@@ -63,7 +64,7 @@
       <span class="emo">🌊</span>
       <div>
         <div class="big">{conditions.sea_temperature?.toFixed(1) ?? '—'}°</div>
-        <div class="lbl">수온 {#if sst}<span class="band">{sst.label}</span>{/if}</div>
+        <div class="lbl">{$t('수온')} {#if sst}<span class="band">{$t(sst.label)}</span>{/if}</div>
       </div>
     </div>
     {/if}
@@ -82,8 +83,8 @@
           {windMs != null ? windMs.toFixed(1) : '—'}<small>m/s</small>
         </div>
         <div class="lbl">
-          {conditions.wind_label ? `${conditions.wind_label}풍` : '바람'}
-          {#if band}<span class="band">{band.label}</span>{/if}
+          {conditions.wind_label ? $t('{dir}풍', { dir: $t(conditions.wind_label) }) : $t('바람')}
+          {#if band}<span class="band">{$t(band.label)}</span>{/if}
         </div>
       </div>
     </div>
@@ -92,13 +93,13 @@
       <span class="emo">〰️</span>
       <div>
         <div class="big">{conditions.wave_height?.toFixed(1) ?? '—'}<small>m</small></div>
-        <div class="lbl">파고 {#if wave}<span class="band">{wave.label}</span>{/if}</div>
+        <div class="lbl">{$t('파고')} {#if wave}<span class="band">{$t(wave.label)}</span>{/if}</div>
       </div>
     </div>
     {/if}
     <div class="now-meta">
-      습도 {conditions.humidity ?? '—'}%
-      {#if conditions.source !== 'live'} · 날씨는 12시 기준{/if}
+      {$t('습도')} {conditions.humidity ?? '—'}%
+      {#if conditions.source !== 'live'} · {$t('날씨는 12시 기준')}{/if}
     </div>
   </div>
 

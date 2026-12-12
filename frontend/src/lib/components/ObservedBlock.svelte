@@ -1,6 +1,7 @@
 <script lang="ts">
   // 관측소에서 실제로 잰 값 (오늘만). 예보값(Open-Meteo)과 구분해서 보여 준다
   import type { Observed } from '$lib/api';
+  import { t } from '$lib/i18n';
 
   export let obs: Observed;
 
@@ -8,30 +9,30 @@
   const dir = (deg: number) => DIRS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
   const f1 = (v: number) => v.toFixed(1);
   $: items = [
-    obs.water_temp != null && { label: '수온', value: `${f1(obs.water_temp)}°` },
-    obs.air_temp != null && { label: '기온', value: `${f1(obs.air_temp)}°` },
+    obs.water_temp != null && { label: $t('수온'), value: `${f1(obs.water_temp)}°` },
+    obs.air_temp != null && { label: $t('기온'), value: `${f1(obs.air_temp)}°` },
     obs.wind_speed != null && {
-      label: obs.wind_dir != null ? `${dir(obs.wind_dir)}풍` : '바람',
+      label: obs.wind_dir != null ? $t('{dir}풍', { dir: $t(dir(obs.wind_dir)) }) : $t('바람'),
       value: `${f1(obs.wind_speed)}m/s`
     },
-    obs.tide_level != null && { label: '조위', value: `${Math.round(obs.tide_level)}cm` },
-    obs.salinity != null && { label: '염분', value: f1(obs.salinity) },
-    obs.pressure != null && { label: '기압', value: `${Math.round(obs.pressure)}hPa` }
+    obs.tide_level != null && { label: $t('조위'), value: `${Math.round(obs.tide_level)}cm` },
+    obs.salinity != null && { label: $t('염분'), value: f1(obs.salinity) },
+    obs.pressure != null && { label: $t('기압'), value: `${Math.round(obs.pressure)}hPa` }
   ].filter(Boolean) as { label: string; value: string }[];
 </script>
 
 {#if obs.time && items.length}
-  <section class="obs" aria-label="관측소 실측값">
+  <section class="obs" aria-label={$t('관측소 실측값')}>
     <div class="head">
-      <b>📡 관측소 실측</b>
-      <span>{obs.time.slice(11, 16)} 관측</span>
+      <b>📡 {$t('관측소 실측')}</b>
+      <span>{$t('{time} 관측', { time: obs.time.slice(11, 16) })}</span>
     </div>
     <ul>
       {#each items as it}
         <li><span class="v">{it.value}</span><span class="l">{it.label}</span></li>
       {/each}
     </ul>
-    <small>국립해양조사원 조위관측소에서 잰 값 (위 날씨 칸은 예보 모델값)</small>
+    <small>{$t('국립해양조사원 조위관측소에서 잰 값 (위 날씨 칸은 예보 모델값)')}</small>
   </section>
 {/if}
 

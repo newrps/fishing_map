@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Station, TideResponse, TideEvent, Conditions } from '$lib/api';
   import { findSeaPartingSpot } from '$lib/api';
-  import { getLunarInfo } from '$lib/lunar';
+  import { getLunarInfo, mulLabel } from '$lib/lunar';
+  import { fmtDate, lang, regionName, stationName, t, zoneName } from '$lib/i18n';
   import { createEventDispatcher } from 'svelte';
   import TideCurve from './TideCurve.svelte';
   import WeatherBlock from './WeatherBlock.svelte';
@@ -11,7 +12,7 @@
   import ObservedBlock from './ObservedBlock.svelte';
   import { fetchObserved, type Observed } from '$lib/api';
   import { stationLink } from '$lib/share';
-  import { alertText, alertZones, stationAlerts } from '$lib/warnings';
+  import { alertZones, stationAlerts } from '$lib/warnings';
   import { biteWindows, speciesId } from '$lib/fishing';
   import { fmtMin, sunTimes } from '$lib/sun';
   import { moonInfo } from '$lib/moon';
@@ -51,12 +52,13 @@
 
   $: dateObj = ymdToDate(selectedDate);
   $: lunar = getLunarInfo(dateObj, station.region);
-  $: dateLabel = `${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 (${['일','월','화','수','목','금','토'][dateObj.getDay()]})`;
+  $: dateLabel = fmtDate($lang, dateObj);
+  $: name = stationName($lang, station.code, station.name);
   $: seaPartingSpot = findSeaPartingSpot(station.code);
   // 기상특보는 지금 발효 중인 것만 알 수 있어 오늘에만 적용
   $: alerts = isToday(selectedDate) ? stationAlerts($alertZones, station.code) : [];
   $: sun = sunTimes(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate(), station.lat, station.lon);
-  $: bite = tide ? biteWindows(tide.events, $speciesId, sun) : null;
+  $: bite = tide ? biteWindows(tide.events, $speciesId, sun, $t) : null;
   // 관측소 실측값: 오늘만, 관측소가 바뀔 때 한 번 받는다 (서버 10분 캐시)
   let obs: Observed | null = null;
   let obsFor = '';
@@ -84,7 +86,7 @@
 
 
   function kindLabel(e: TideEvent): string {
-    return e.kind === 'high' ? '만조' : e.kind === 'low' ? '간조' : e.kind;
+    return e.kind === 'high' ? $t('만조') : e.kind === 'low' ? $t('간조') : e.kind;
   }
 
   function kindColor(e: TideEvent): string {
@@ -95,38 +97,38 @@
 <div class="popup" class:fluid>
   <header>
     <div>
-      <h3>{station.name}</h3>
-      <span class="region">{station.region}</span>
+      <h3>{name}</h3>
+      <span class="region">{regionName($lang, station.region)}</span>
     </div>
-    <ShareButton title="{station.name} 물때 · {dateLabel}" link={() => stationLink(station.code, selectedDate, $speciesId)} />
+    <ShareButton title={$t('{name} 물때 · {date}', { name, date: dateLabel })} link={() => stationLink(station.code, selectedDate, $speciesId)} />
   </header>
 
   <!-- 날짜 네비게이션 -->
   <div class="date-nav">
-    <button class="nav-btn" on:click={() => shiftDate(-1)} aria-label="이전">‹</button>
+    <button class="nav-btn" on:click={() => shiftDate(-1)} aria-label={$t('이전')}>‹</button>
     <div class="date-info">
       <div class="date-main">
         {dateLabel}
-        {#if isToday(selectedDate)}<span class="today-tag">오늘</span>{/if}
+        {#if isToday(selectedDate)}<span class="today-tag">{$t('오늘')}</span>{/if}
       </div>
       <div class="lunar-info">
-        음력 {lunar.day}일
+        {$t('음력 {d}일', { d: lunar.day })}
         {#if lunar.mul}
-          <span class="badge" style="background: {lunar.badgeColor}">{lunar.mul}</span>
+          <span class="badge" style="background: {lunar.badgeColor}">{mulLabel($lang, lunar.mul, lunar.tier)}</span>
         {/if}
       </div>
     </div>
-    <button class="nav-btn" on:click={() => shiftDate(1)} aria-label="다음">›</button>
+    <button class="nav-btn" on:click={() => shiftDate(1)} aria-label={$t('다음')}>›</button>
   </div>
 
   <button class="month-trigger" on:click={() => dispatch('openMonth')}>
-    📅 한 달 한눈에 보기
+    📅 {$t('한 달 한눈에 보기')}
   </button>
 
   <AlertBanner {alerts} />
 
   {#if loading}
-    <div class="state">로딩 중…</div>
+    <div class="state">{$t('로딩 중…')}</div>
   {:else if error}
     <div class="state error">⚠️ {error}</div>
   {:else}
@@ -145,17 +147,17 @@
       region={station.region}
       tier={lunar.tier}
       conditions={indexConditions}
-      alerts={alerts.map(alertText)}
+      alerts={alerts.map((z) => `${$t(z.kind)} · ${zoneName($lang, z.name)}`)}
       basis={!conditions ? '날씨 정보 없이 계산' : conditions.source === 'live' ? (obsToday?.water_temp != null ? '지금 날씨 · 수온은 관측소 실측' : '지금 날씨 기준') : '12시 날씨 기준'}
     />
 
     <!-- 만조/간조 -->
     {#if tide}
       <TideCurve events={tide.events} isToday={isToday(selectedDate)} {bite} {sun} />
-      <p class="moon" aria-label="달: {moon.name}, 밝기 {moon.percent}퍼센트">
+      <p class="moon">
         <span class="moon-emoji" aria-hidden="true">{moon.emoji}</span>
-        <b>{moon.name}</b> · 밝기 {moon.percent}%
-        · 월출 {moon.rise == null ? '없음' : fmtMin(moon.rise)} · 월몰 {moon.set == null ? '없음' : fmtMin(moon.set)}
+        <b>{$t(moon.name)}</b> · {$t('밝기 {p}%', { p: moon.percent })}
+        · {$t('월출 {t}', { t: moon.rise == null ? $t('없음') : fmtMin(moon.rise) })} · {$t('월몰 {t}', { t: moon.set == null ? $t('없음') : fmtMin(moon.set) })}
       </p>
       <ul class="events">
         {#each tide.events as e}
@@ -170,7 +172,7 @@
       <!-- 바다갈라짐 -->
       {#if seaPartingSpot && lowestLow && lowestLow.level_cm < 30}
         <div class="sea-parting">
-          🌊 <strong>{seaPartingSpot.name}</strong> · {lowestLow.time} 갈라짐 가능 ✨
+          🌊 <strong>{seaPartingSpot.name}</strong> · {$t('{time} 갈라짐 가능', { time: lowestLow.time })} ✨
         </div>
       {/if}
     {/if}
