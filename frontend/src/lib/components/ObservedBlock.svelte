@@ -37,8 +37,8 @@
 
 <style>
   .obs {
-    background: #eef6f2;
-    border: 1px solid #cfe6da;
+    background: var(--c-good-bg);
+    border: 1px solid var(--c-line);
     border-radius: 10px;
     padding: 7px 10px 6px;
     margin-bottom: 10px;
