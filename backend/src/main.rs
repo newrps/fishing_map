@@ -13,6 +13,7 @@ use tower_http::trace::TraceLayer;
 
 mod conditions;
 mod daily;
+mod obs;
 mod place;
 mod point;
 mod stations;
@@ -26,6 +27,7 @@ struct AppState {
     wind: Arc<wind::WindCache>,
     sea: Arc<sea::SeaCache>,
     warns: Arc<warn::WarnCache>,
+    obs: Arc<obs::ObsCache>,
     points: Arc<point::PointCache>,
     places: Arc<place::PlaceLookup>,
     service_key: String,
@@ -121,6 +123,7 @@ async fn main() -> anyhow::Result<()> {
         wind: Arc::new(wind::WindCache::default()),
         sea: Arc::new(sea::SeaCache::default()),
         warns: Arc::new(warn::WarnCache::default()),
+        obs: Arc::new(obs::ObsCache::default()),
         points: Arc::new(point::PointCache::default()),
         // V-WORLD 주소 찾기 (지점 이름). 키가 없으면 이름 없이 동작
         places: Arc::new(place::PlaceLookup::new(
@@ -145,6 +148,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/wind-grid", get(wind_grid))
         .route("/api/sea-grid", get(sea_grid))
         .route("/api/warnings", get(warnings))
+        .route("/api/observed/:code", get(observed))
         .route("/api/conditions-at", get(conditions_at))
         .with_state(state)
         .layer(cors)
@@ -239,6 +243,21 @@ async fn conditions_at(
         on_land: place.on_land,
         conditions: w.conditions,
     }))
+}
+
+/// 관측소 실측값 (10분 캐시)
+async fn observed(
+    State(state): State<Arc<AppState>>,
+    Path(code): Path<String>,
+) -> Result<Json<obs::Observed>, ApiError> {
+    // 목록에 있는 관측소만 (외부 입력을 그대로 URL에 넣지 않는다)
+    let st = stations::find(&code).ok_or_else(|| ApiError::bad_request("unknown station"))?;
+    state
+        .obs
+        .get(&state.http, &state.service_key, st.code)
+        .await
+        .map(Json)
+        .map_err(|e| ApiError::upstream(format!("KHOA observed failed: {e}")))
 }
 
 /// 기상청 기상특보 현황 (10분 캐시)

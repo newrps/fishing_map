@@ -134,3 +134,22 @@ export function regionColor(region: Region): string {
     case '제주': return '#8E44AD';
   }
 }
+
+/** 관측소 실측값 (국립해양조사원 조위관측소 최신 관측, 10분 간격). 장비가 없는 항목은 null */
+export interface Observed {
+  time: string; // "YYYY-MM-DD HH:MM", 관측이 없으면 ""
+  water_temp: number | null;
+  air_temp: number | null;
+  wind_speed: number | null; // m/s
+  wind_gust: number | null;
+  wind_dir: number | null;
+  pressure: number | null;
+  tide_level: number | null; // cm
+  salinity: number | null;
+}
+
+export async function fetchObserved(code: string): Promise<Observed> {
+  const res = await fetch(`${BASE}/observed/${encodeURIComponent(code)}`);
+  if (!res.ok) throw new Error(`observed: ${res.status}`);
+  return res.json();
+}

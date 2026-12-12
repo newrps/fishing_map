@@ -8,6 +8,8 @@
   import FishIndex from './FishIndex.svelte';
   import AlertBanner from './AlertBanner.svelte';
   import ShareButton from './ShareButton.svelte';
+  import ObservedBlock from './ObservedBlock.svelte';
+  import { fetchObserved, type Observed } from '$lib/api';
   import { stationLink } from '$lib/share';
   import { alertText, alertZones, stationAlerts } from '$lib/warnings';
   import { biteWindows, speciesId } from '$lib/fishing';
@@ -55,6 +57,23 @@
   $: alerts = isToday(selectedDate) ? stationAlerts($alertZones, station.code) : [];
   $: sun = sunTimes(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate(), station.lat, station.lon);
   $: bite = tide ? biteWindows(tide.events, $speciesId, sun) : null;
+  // 관측소 실측값: 오늘만, 관측소가 바뀔 때 한 번 받는다 (서버 10분 캐시)
+  let obs: Observed | null = null;
+  let obsFor = '';
+  $: if (isToday(selectedDate) && obsFor !== station.code) loadObserved(station.code);
+  async function loadObserved(code: string) {
+    obsFor = code;
+    obs = null;
+    try {
+      const o = await fetchObserved(code);
+      if (obsFor === code) obs = o;
+    } catch {
+      // 실측값이 없어도 나머지는 그대로 보여 준다
+    }
+  }
+  $: obsToday = isToday(selectedDate) && obs?.time ? obs : null;
+  // 오늘 출조 지수의 수온은 실측값이 있으면 그걸 쓴다
+  $: indexConditions = conditions && obsToday?.water_temp != null ? { ...conditions, sea_temperature: obsToday.water_temp } : conditions;
   $: moon = moonInfo(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate(), station.lat, station.lon);
   $: lowestLow = (tide?.events ?? [])
     .filter((e) => e.kind === 'low')
@@ -115,6 +134,9 @@
     {#if conditions}
       <WeatherBlock {conditions} liveTag={!isToday(selectedDate)} />
     {/if}
+    {#if obsToday}
+      <ObservedBlock obs={obsToday} />
+    {/if}
 
     <!-- 출조 지수 (어종별 경험 기준) -->
     <FishIndex
@@ -122,9 +144,9 @@
       date={dateObj}
       region={station.region}
       tier={lunar.tier}
-      {conditions}
+      conditions={indexConditions}
       alerts={alerts.map(alertText)}
-      basis={!conditions ? '날씨 정보 없이 계산' : conditions.source === 'live' ? '지금 날씨 기준' : '12시 날씨 기준'}
+      basis={!conditions ? '날씨 정보 없이 계산' : conditions.source === 'live' ? (obsToday?.water_temp != null ? '지금 날씨 · 수온은 관측소 실측' : '지금 날씨 기준') : '12시 날씨 기준'}
     />
 
     <!-- 만조/간조 -->
