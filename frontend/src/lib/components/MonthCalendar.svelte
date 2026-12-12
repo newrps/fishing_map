@@ -191,7 +191,8 @@
       month: cell.date.getMonth() + 1,
       region: station.region,
       tier: tideClass(lunarDay(cell.date), station.region).tier,
-      conditions: cell.conditions
+      conditions: cell.conditions,
+      date: cell.date
     }).grade;
   }
   $: goodDays = cells
@@ -325,7 +326,7 @@
     <span><i class="bar"></i>조차(물 높낮이 차이)</span>
     <span class="fish-legend">
       출조 지수{spName ? `(${spName})` : ''}
-      <i class="fdot good"></i>좋음 <i class="fdot fair"></i>보통 <i class="fdot poor"></i>별로 <i class="fdot danger"></i>주의
+      <i class="fdot good"></i>좋음 <i class="fdot fair"></i>보통 <i class="fdot poor"></i>별로 <i class="fdot danger"></i>주의·금어기
     </span>
     <span class="region-note">
       시간·cm = 가장 낮은 간조 ·

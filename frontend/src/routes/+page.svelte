@@ -4,7 +4,7 @@
   import MonthCalendar from '$lib/components/MonthCalendar.svelte';
   import { fetchStations, fetchTide, fetchConditions, fetchWindGrid } from '$lib/api';
   import type { Station, TideResponse, Conditions, WindGrid } from '$lib/api';
-  import { ALL_ID, GRADE_COLOR, findSpecies, speciesByMonth, speciesId } from '$lib/fishing';
+  import { ALL_ID, GRADE_COLOR, closedOn, findSpecies, speciesByMonth, speciesId } from '$lib/fishing';
   import { fetchSeaGrid, gradeCells, gradeStations, warnCells, type SeaGrid } from '$lib/seamap';
   import { alertZones, fetchWarnings, fmtKmaTime, marineZones, stationAlerts, type WarningsResponse } from '$lib/warnings';
 
@@ -103,8 +103,10 @@
 
   // ── 어종 (한 번에 하나만) ─────────────────────────────────────
   // 버튼은 이번 달 제철 어종을 먼저, 나머지는 뒤에 옅게
-  const thisMonth = new Date().getMonth() + 1;
-  const byMonth = speciesByMonth(thisMonth);
+  const todayDate = new Date();
+  const thisMonth = todayDate.getMonth() + 1;
+  const byMonth = speciesByMonth(todayDate);
+  $: closedToday = species ? closedOn(species.id, todayDate) : null;
   $: species = findSpecies($speciesId);
 
   let fitTarget: { bounds: [[number, number], [number, number]]; ts: number } | null = null;
@@ -415,13 +417,15 @@
         {/each}
         <span class="sep" aria-hidden="true"></span>
         {#each byMonth.others as s}
+          {@const shut = closedOn(s.id, todayDate)}
           <button
             class="chip off-season"
+            class:shut
             class:on={$speciesId === s.id}
             role="radio"
             aria-checked={$speciesId === s.id}
-            title="{thisMonth}월은 제철이 아님"
-            on:click={() => pickSpecies(s.id)}>{s.name}</button>
+            title={shut ? `금어기 ${shut.text}` : `${thisMonth}월은 제철이 아님`}
+            on:click={() => pickSpecies(s.id)}>{#if shut}🚫 {/if}{s.name}</button>
         {/each}
       </div>
       <button
@@ -456,8 +460,14 @@
     {/if}
     {#if species}
       <div class="good-spots" aria-live="polite">
+        {#if closedToday}
+          <b class="shut-text">🚫 {species.name} 금어기 {closedToday.text} · 포획 금지</b>
+        {:else}
         <b>오늘 {species.name} 좋은 곳</b>
-        {#if gridLoading && !seaGrid}
+        {/if}
+        {#if closedToday}
+          <!-- 금어기에는 좋은 곳을 보여 주지 않는다 -->
+        {:else if gridLoading && !seaGrid}
           <span class="muted">계산 중…</span>
         {:else if gridError && !seaGrid}
           <span class="muted">바다 정보를 불러오지 못했습니다</span>
@@ -617,6 +627,9 @@
   .chip:hover { background: rgba(0, 61, 92, 0.06); }
   .chip.off-season { color: #607d8b; border-color: rgba(0, 61, 92, 0.1); font-weight: 500; }
   .chip.on { background: #003d5c; border-color: #003d5c; color: #fff; }
+  .chip.shut { color: #b71c1c; border-color: rgba(198, 40, 40, 0.3); }
+  .chip.shut.on { background: #b71c1c; border-color: #b71c1c; color: #fff; }
+  .shut-text { color: #b71c1c; white-space: normal; }
   .chip:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
   .group-label { font-size: 10px; font-weight: 700; color: #2e7d32; padding: 0 2px 0 4px; flex: none; }
   .sep { width: 1px; height: 18px; background: rgba(0, 61, 92, 0.15); margin: 0 3px; flex: none; }

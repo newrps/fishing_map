@@ -34,8 +34,64 @@ export interface Species {
 
 export const ALL_ID = 'all';
 
+// ── 금어기·금지체장 (법적 기준) ──────────────────────────────────────
+// 출처: 수산자원관리법 시행령 [별표 1] 포획·채취 금지 기간·구역(2026. 6. 23. 개정),
+//       [별표 2] 포획·채취 금지 체장(2024. 6. 4. 개정), 시행 2026. 7. 1. — 법제처 원문에서 옮김.
+// 시행령이 바뀌면 이 표를 다시 맞춘다. 시·도 고시로 따로 정한 기간이 있을 수 있어 화면에 원문 링크를 둔다.
+export const LAW_SOURCE = '수산자원관리법 시행령 별표 1·2 (2026. 7. 1. 시행)';
+export const LAW_URL = 'https://www.law.go.kr/법령/수산자원관리법시행령';
+
+export interface Closed {
+  /** [월, 일] — 이 기간(양 끝 포함)이 금어기. exact=false면 기간이 고시로 정해져 날짜로 막지 않고 안내만 */
+  from: [number, number];
+  to: [number, number];
+  exact: boolean;
+  text: string;
+}
+export interface Rule {
+  closed?: Closed;
+  /** 금지체장 안내 ("25cm 이하 방류") */
+  size?: string;
+}
+
+export const RULES: Record<string, Rule> = {
+  gamseongdom: { closed: { from: [5, 1], to: [5, 31], exact: true, text: '5.1~5.31' }, size: '25cm 이하' },
+  chamdom: { size: '24cm 이하' },
+  bengedom: {},
+  ureok: { size: '23cm 이하 (조피볼락)' },
+  bollak: { size: '15cm 이하' },
+  nongeo: { size: '30cm 이하' },
+  gwangeo: { size: '35cm 이하 (넙치)' },
+  gabojingeo: {},
+  jjukkumi: { closed: { from: [5, 11], to: [8, 31], exact: true, text: '5.11~8.31' } },
+  munuiojingeo: {},
+  galchi: {
+    closed: { from: [7, 1], to: [7, 31], exact: true, text: '7.1~7.31 (북위 33도 이북, 근해채낚기·연안복합어업 제외)' },
+    size: '항문장 18cm 이하'
+  },
+  godeungeo: {
+    closed: { from: [4, 1], to: [6, 30], exact: false, text: '4~6월 중 1개월 (해양수산부 고시 기간)' },
+    size: '21cm 이하'
+  },
+  jwinoraemi: {
+    closed: { from: [11, 1], to: [12, 31], exact: true, text: '11.1~12.31 (백령도 주변 일부 해역 11.15~12.14)' },
+    size: '20cm 이하'
+  },
+  bangeo: { size: '30cm 이하' }
+};
+
+/** 그날이 확정된 금어기 안이면 그 규정 */
+export function closedOn(speciesIdValue: string, date: Date): Closed | null {
+  const c = RULES[speciesIdValue]?.closed;
+  if (!c || !c.exact) return null;
+  const md = (date.getMonth() + 1) * 100 + date.getDate();
+  const from = c.from[0] * 100 + c.from[1];
+  const to = c.to[0] * 100 + c.to[1];
+  return (from <= to ? md >= from && md <= to : md >= from || md <= to) ? c : null;
+}
+
 export const SPECIES: Species[] = [
-  { id: 'gamseongdom', name: '감성돔', peak: [10, 11, 12], shoulder: [1, 3, 4, 5, 9], sst: [12, 18], tide: 'medium', time: 'dawnDusk', flood: true, water: 'rough', regions: ['서해', '남해'] },
+  { id: 'gamseongdom', name: '감성돔', peak: [10, 11, 12], shoulder: [1, 3, 4, 9], sst: [12, 18], tide: 'medium', time: 'dawnDusk', flood: true, water: 'rough', regions: ['서해', '남해'] },
   { id: 'chamdom', name: '참돔', peak: [4, 5, 6, 10, 11], shoulder: [3, 7, 9, 12], sst: [15, 22], tide: 'strong', time: 'morning', flood: false, water: null, regions: ['남해', '서해', '제주'] },
   { id: 'bengedom', name: '벵에돔', peak: [7, 8, 9, 10, 11], shoulder: [6, 12], sst: [16, 22], tide: 'medium', time: 'day', flood: false, water: 'rough', regions: ['제주', '남해', '동해'] },
   { id: 'ureok', name: '우럭', peak: [4, 5, 10, 11], shoulder: [1, 2, 3, 6, 7, 8, 9, 12], sst: [10, 18], tide: 'weak', time: 'day', flood: false, water: null, regions: ['서해'] },
@@ -45,9 +101,9 @@ export const SPECIES: Species[] = [
   { id: 'gabojingeo', name: '갑오징어', peak: [4, 5, 6, 9, 10, 11], shoulder: [3, 7, 8], sst: [13, 20], tide: 'weak', time: 'day', flood: false, water: 'clear', regions: ['서해'] },
   { id: 'jjukkumi', name: '주꾸미', peak: [9, 10, 11], shoulder: [4, 12], sst: [15, 22], tide: 'weak', time: 'day', flood: false, water: 'clear', regions: ['서해'] },
   { id: 'munuiojingeo', name: '무늬오징어', peak: [9, 10, 11], shoulder: [4, 5, 6, 8, 12], sst: [16, 24], tide: 'medium', time: 'lowlight', flood: false, water: 'clear', regions: ['남해', '제주', '동해'] },
-  { id: 'galchi', name: '갈치', peak: [7, 8, 9, 10, 11], shoulder: [6, 12], sst: [18, 25], tide: 'medium', time: 'night', flood: false, water: null, regions: ['남해', '제주'] },
+  { id: 'galchi', name: '갈치', peak: [8, 9, 10, 11], shoulder: [6, 12], sst: [18, 25], tide: 'medium', time: 'night', flood: false, water: null, regions: ['남해', '제주'] },
   { id: 'godeungeo', name: '고등어', peak: [7, 8, 9, 10], shoulder: [6, 11], sst: [15, 22], tide: 'any', time: 'dawnDusk', flood: false, water: null, regions: ['남해', '동해'] },
-  { id: 'jwinoraemi', name: '쥐노래미', peak: [12, 1, 2, 3], shoulder: [4, 11], sst: [8, 15], tide: 'any', time: 'day', flood: false, water: null, regions: ['서해', '동해'] },
+  { id: 'jwinoraemi', name: '쥐노래미', peak: [1, 2, 3], shoulder: [4, 10], sst: [8, 15], tide: 'any', time: 'day', flood: false, water: null, regions: ['서해', '동해'] },
   { id: 'bangeo', name: '방어', peak: [11, 12, 1, 2], shoulder: [3, 10], sst: [14, 20], tide: 'strong', time: 'morning', flood: false, water: null, regions: ['제주', '동해'] }
 ];
 
@@ -84,6 +140,8 @@ export interface Reason {
 }
 export interface Assessment {
   grade: Grade;
+  /** 금어기라 포획 금지 */
+  closed?: Closed | null;
   /** 순위 매기기용 점수 (높을수록 좋음) */
   score: number;
   reasons: Reason[];
@@ -143,6 +201,8 @@ export function assess(opts: {
   conditions: Conditions | null;
   /** 지금 발효 중인 기상특보 ("풍랑주의보 · 동해중부안쪽먼바다"). 있으면 무조건 출조 주의 */
   alerts?: string[];
+  /** 그날 날짜 (금어기 확인용). 없으면 금어기를 보지 않는다 */
+  date?: Date;
 }): Assessment {
   const sp = findSpecies(opts.speciesId);
   const c = opts.conditions;
@@ -153,6 +213,13 @@ export function assess(opts: {
     score += pts;
     reasons.push({ text, tone: pts > 0 ? 'good' : pts < 0 ? 'bad' : 'neutral' });
   };
+
+  // 0. 금어기 (법적 기준이라 다른 조건과 상관없이 맨 앞)
+  const closed = sp && opts.date ? closedOn(sp.id, opts.date) : null;
+  if (closed) {
+    danger = true;
+    reasons.push({ text: `금어기 ${closed.text} · 포획 금지`, tone: 'bad' });
+  }
 
   // 0. 기상특보
   for (const a of opts.alerts ?? []) {
@@ -232,7 +299,7 @@ export function assess(opts: {
   // 날씨를 모르는 먼 날짜는 좋음이 될 수 없다
   else if (sp) grade = score >= 6 ? 'good' : score >= 1 ? 'fair' : 'poor';
   else grade = score >= 2 ? 'good' : score >= 0 ? 'fair' : 'poor';
-  return { grade, score: danger ? -99 : score, reasons };
+  return { grade, closed, score: danger ? -99 : score, reasons };
 }
 
 // ── 입질 시간대 ────────────────────────────────────────────────
@@ -333,12 +400,11 @@ export function biteWindows(
   };
 }
 
-/** 그 달이 제철인 어종이 먼저 오도록 정렬 (같은 무리 안에서는 원래 순서) */
-export function speciesByMonth(month: number): { inSeason: Species[]; others: Species[] } {
-  return {
-    inSeason: SPECIES.filter((s) => s.peak.includes(month)),
-    others: SPECIES.filter((s) => !s.peak.includes(month))
-  };
+/** 그날 제철인 어종이 먼저 오도록 정렬 (금어기인 어종은 제철에서 뺀다) */
+export function speciesByMonth(date: Date): { inSeason: Species[]; others: Species[] } {
+  const month = date.getMonth() + 1;
+  const ok = (s: Species) => s.peak.includes(month) && !closedOn(s.id, date);
+  return { inSeason: SPECIES.filter(ok), others: SPECIES.filter((s) => !ok(s)) };
 }
 
 export const GRADE_COLOR: Record<Grade, string> = {

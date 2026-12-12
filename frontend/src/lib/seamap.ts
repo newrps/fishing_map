@@ -72,7 +72,8 @@ function assessAt(sea: SeaGrid, wind: WindGrid | null, k: number, lat: number, l
     region,
     tier: getLunarInfo(today, region).tier,
     conditions: conditionsAt(sea, wind, k, lat, lon),
-    alerts: alerts.map(alertText)
+    alerts: alerts.map(alertText),
+    date: today
   });
 }
 

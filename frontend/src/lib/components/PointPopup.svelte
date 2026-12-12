@@ -89,6 +89,7 @@
     {:else}
       <FishIndex
         month={today.getMonth() + 1}
+        date={today}
         region={nearest?.s.region ?? null}
         tier={lunarTier}
         {conditions}

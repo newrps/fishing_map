@@ -114,6 +114,7 @@
     <!-- 출조 지수 (어종별 경험 기준) -->
     <FishIndex
       month={dateObj.getMonth() + 1}
+      date={dateObj}
       region={station.region}
       tier={lunar.tier}
       {conditions}

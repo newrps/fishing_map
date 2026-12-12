@@ -3,7 +3,7 @@
   // 경험 기준의 참고값이라는 안내를 함께 보여 준다.
   import type { Conditions, Region } from '$lib/api';
   import type { Tier } from '$lib/lunar';
-  import { GRADE_LABEL, assess, findSpecies, speciesId } from '$lib/fishing';
+  import { GRADE_LABEL, LAW_SOURCE, LAW_URL, RULES, assess, findSpecies, speciesId } from '$lib/fishing';
 
   export let month: number;
   export let region: Region | null = null;
@@ -13,9 +13,12 @@
   export let basis = '';
   /** 지금 발효 중인 기상특보 문구 (오늘일 때만 넘긴다) */
   export let alerts: string[] = [];
+  /** 그날 날짜 (금어기 확인) */
+  export let date: Date = new Date();
 
-  $: result = assess({ speciesId: $speciesId, month, region, tier, conditions, alerts });
+  $: result = assess({ speciesId: $speciesId, month, region, tier, conditions, alerts, date });
   $: sp = findSpecies($speciesId);
+  $: rule = sp ? RULES[sp.id] : undefined;
 </script>
 
 <section class="fish {result.grade}" aria-label="출조 지수">
@@ -24,7 +27,7 @@
     <span class="hint">어종은 위 버튼에서 고릅니다</span>
   </div>
   <div class="grade-row">
-    <span class="grade">{GRADE_LABEL[result.grade]}</span>
+    <span class="grade">{result.closed ? '금어기' : GRADE_LABEL[result.grade]}</span>
     {#if sp}<span class="for">{sp.name} 기준</span>{:else}<span class="for">공통 기준 (바람·파고·물때)</span>{/if}
   </div>
   {#if result.reasons.length}
@@ -33,6 +36,13 @@
         <li class={r.tone}>{r.tone === 'good' ? '＋' : r.tone === 'bad' ? '－' : '·'} {r.text}</li>
       {/each}
     </ul>
+  {/if}
+  {#if sp}
+    <p class="law">
+      {#if rule?.closed}<span class:shut={result.closed}>{result.closed ? '🚫 지금 금어기' : '📅 금어기'} {rule.closed.text}</span>{:else}<span>금어기 없음</span>{/if}
+      · {#if rule?.size}<span>📏 {rule.size} 방류</span>{:else}<span>금지체장 없음</span>{/if}
+      <br /><a href={LAW_URL} target="_blank" rel="noopener noreferrer">{LAW_SOURCE}</a> 기준 · 지역 고시가 따로 있을 수 있음
+    </p>
   {/if}
   <p class="foot">
     {#if basis}{basis} · {/if}낚시인 경험 기준의 참고값입니다. 포인트·채비에 따라 다릅니다.
@@ -81,5 +91,8 @@
   }
   .reasons li.good { color: #1b5e20; }
   .reasons li.bad { color: #b71c1c; }
+  .law { margin: 2px 0 4px; font-size: 11px; color: #37474f; line-height: 1.5; }
+  .law a { color: #0d47a1; font-size: 10px; }
+  .law .shut { color: #b71c1c; font-weight: 700; }
   .foot { margin: 2px 0 0; font-size: 9.5px; color: #78909c; line-height: 1.4; }
 </style>
