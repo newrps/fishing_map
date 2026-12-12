@@ -43,8 +43,8 @@
     padding: 7px 10px 6px;
     margin-bottom: 10px;
   }
-  .head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: #1b5e20; }
-  .head span { font-size: 11px; color: #4f7a5b; font-variant-numeric: tabular-nums; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--c-good-fg); }
+  .head span { font-size: 11px; color: var(--c-muted); font-variant-numeric: tabular-nums; }
   ul {
     list-style: none;
     margin: 4px 0 2px;
@@ -53,8 +53,8 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 4px;
   }
-  li { display: flex; flex-direction: column; align-items: center; background: #fff; border-radius: 8px; padding: 3px 0; }
-  .v { font-size: 14px; font-weight: 700; color: #003d5c; font-variant-numeric: tabular-nums; }
-  .l { font-size: 10px; color: #607d8b; }
-  small { font-size: 9.5px; color: #6b8a75; }
+  li { display: flex; flex-direction: column; align-items: center; background: var(--c-surface); border-radius: 8px; padding: 3px 0; }
+  .v { font-size: 14px; font-weight: 700; color: var(--c-text); font-variant-numeric: tabular-nums; }
+  .l { font-size: 10px; color: var(--c-muted); }
+  small { font-size: 9.5px; color: var(--c-muted); }
 </style>

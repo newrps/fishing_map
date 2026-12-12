@@ -51,29 +51,29 @@
 
 <style>
   .fish {
-    --g: #607d8b;
-    --gbg: #eceff1;
+    --g: var(--c-muted);
+    --gbg: var(--c-poor-bg);
     border-radius: 12px;
     background: var(--gbg);
     padding: 8px 10px 6px;
     margin-bottom: 10px;
     border-left: 4px solid var(--g);
   }
-  .fish.good { --g: #2e7d32; --gbg: #e8f5e9; }
-  .fish.fair { --g: #8d6e00; --gbg: #fff8e1; }
-  .fish.poor { --g: #546e7a; --gbg: #eceff1; }
-  .fish.danger { --g: #c62828; --gbg: #ffebee; }
+  .fish.good { --g: var(--c-good-fg); --gbg: var(--c-good-bg); }
+  .fish.fair { --g: var(--c-fair-fg); --gbg: var(--c-fair-bg); }
+  .fish.poor { --g: var(--c-muted); --gbg: var(--c-poor-bg); }
+  .fish.danger { --g: var(--c-bad-fg); --gbg: var(--c-bad-bg); }
   .head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
   }
-  .title { font-size: 11px; font-weight: 700; color: #37474f; }
-  .hint { font-size: 10px; color: #78909c; }
+  .title { font-size: 11px; font-weight: 700; color: var(--c-text-2); }
+  .hint { font-size: 10px; color: var(--c-muted); }
   .grade-row { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 2px; }
   .grade { font-size: 18px; font-weight: 800; color: var(--g); }
-  .for { font-size: 11px; color: #607d8b; }
+  .for { font-size: 11px; color: var(--c-muted); }
   .reasons {
     list-style: none;
     margin: 2px 0 4px;
@@ -86,13 +86,13 @@
     font-size: 11px;
     padding: 2px 7px;
     border-radius: 10px;
-    background: #fff;
-    color: #455a64;
+    background: var(--c-surface);
+    color: var(--c-text-2);
   }
-  .reasons li.good { color: #1b5e20; }
-  .reasons li.bad { color: #b71c1c; }
-  .law { margin: 2px 0 4px; font-size: 11px; color: #37474f; line-height: 1.5; }
-  .law a { color: #0d47a1; font-size: 10px; }
-  .law .shut { color: #b71c1c; font-weight: 700; }
-  .foot { margin: 2px 0 0; font-size: 9.5px; color: #78909c; line-height: 1.4; }
+  .reasons li.good { color: var(--c-good-fg); }
+  .reasons li.bad { color: var(--c-bad-fg); }
+  .law { margin: 2px 0 4px; font-size: 11px; color: var(--c-text-2); line-height: 1.5; }
+  .law a { color: var(--c-link); font-size: 10px; }
+  .law .shut { color: var(--c-bad-fg); font-weight: 700; }
+  .foot { margin: 2px 0 0; font-size: 9.5px; color: var(--c-muted); line-height: 1.4; }
 </style>

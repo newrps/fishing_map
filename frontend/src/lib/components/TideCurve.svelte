@@ -151,13 +151,13 @@
 <style>
   .curve {
     margin: 0 0 10px 0;
-    background: #f4f7fa;
+    background: var(--c-surface-2);
     border-radius: 10px;
     padding: 8px 8px 4px;
   }
   figcaption {
     font-size: 12px;
-    color: #003D5C;
+    color: var(--c-text);
     padding: 0 2px 4px;
     font-variant-numeric: tabular-nums;
   }
@@ -180,17 +180,17 @@
     height: auto;
     display: block;
   }
-  .grid { stroke: #dbe5ee; stroke-width: 1; }
-  .tick { font-size: 9px; fill: #8a97a3; }
+  .grid { stroke: var(--c-line); stroke-width: 1; }
+  .tick { font-size: 9px; fill: var(--c-muted); }
   .pt { font-size: 9.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .now { stroke: #FFB800; stroke-width: 1.5; stroke-dasharray: 3 3; }
-  .note { margin: 2px 2px 0; font-size: 9.5px; color: #8a97a3; }
+  .note { margin: 2px 2px 0; font-size: 9.5px; color: var(--c-muted); }
   .bite { fill: #43a047; opacity: 0.16; }
   .night { fill: #34495e; opacity: 0.07; }
   .bite-line {
     margin: 4px 2px 0;
     font-size: 11px;
-    color: #1b5e20;
+    color: var(--c-good-fg);
     font-variant-numeric: tabular-nums;
     line-height: 1.4;
   }
@@ -203,5 +203,5 @@
     vertical-align: -1px;
     margin-right: 2px;
   }
-  .bite-line small { color: #6a8a6c; font-size: 10px; }
+  .bite-line small { color: var(--c-muted); font-size: 10px; }
 </style>

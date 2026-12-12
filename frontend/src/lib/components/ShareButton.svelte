@@ -42,9 +42,9 @@
     font: inherit;
     font-size: 12px;
     font-weight: 600;
-    color: #003d5c;
-    background: #fff;
-    border: 1px solid rgba(0, 61, 92, 0.25);
+    color: var(--c-text);
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 14px;
     padding: 4px 10px;
     min-height: 32px;
@@ -56,6 +56,6 @@
   button:hover { background: rgba(0, 61, 92, 0.06); }
   button:focus-visible { outline: 2px solid #ffb800; outline-offset: 2px; }
   svg { width: 14px; height: 14px; }
-  .msg { font-size: 11px; color: #2e7d32; }
+  .msg { font-size: 11px; color: var(--c-good-fg); }
   .url { font-size: 11px; width: 200px; padding: 3px 6px; border: 1px solid #b0bec5; border-radius: 6px; }
 </style>

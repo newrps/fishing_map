@@ -106,7 +106,7 @@
 
   /* 현재 상태 */
   .now {
-    background: linear-gradient(135deg, #E3F2FD 0%, #F3E5F5 100%);
+    background: var(--c-sky);
     border-radius: 10px;
     padding: 10px;
     margin-bottom: 10px;
@@ -118,24 +118,24 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(255,255,255,0.7);
+    background: var(--c-glass);
     border-radius: 8px;
     padding: 6px 8px;
   }
   .live-tag {
     grid-column: 1 / -1;
     font-size: 10px;
-    color: #2E7D32;
+    color: var(--c-good-fg);
     font-weight: 600;
     text-align: center;
-    background: rgba(255,255,255,0.6);
+    background: var(--c-glass);
     padding: 3px 8px;
     border-radius: 6px;
   }
   .live-tag.forecast { color: #1565C0; background: rgba(227, 242, 253, 0.85); }
   .live-tag.archive { color: #6A1B9A; background: rgba(243, 229, 245, 0.85); }
   .now-cell .emo { font-size: 22px; line-height: 1; }
-  .big small { font-size: 11px; font-weight: 600; margin-left: 1px; color: #557; }
+  .big small { font-size: 11px; font-weight: 600; margin-left: 1px; color: var(--c-muted); }
   .now-cell.tinted { background: var(--wbg, rgba(255,255,255,0.7)); }
   .now-cell.tinted .big { color: var(--wc, #003D5C); }
   .now-cell .arrow {
@@ -155,14 +155,23 @@
     color: #fff;
     background: var(--wc, #889);
   }
-  .big { font-size: 17px; font-weight: 600; color: #003D5C; line-height: 1; }
-  .lbl { font-size: 10px; color: #666; margin-top: 2px; }
+  .big { font-size: 17px; font-weight: 600; color: var(--c-text); line-height: 1; }
+  .lbl { font-size: 10px; color: var(--c-muted); margin-top: 2px; }
+  /* 어두운 화면: 밝은 띠 색 대신 띠 색을 어두운 바탕에 옅게 섞는다 */
+  @media (prefers-color-scheme: dark) {
+    .now-cell.tinted { background: color-mix(in srgb, var(--wc, #889) 22%, var(--c-surface)); }
+    .now-cell.tinted .big,
+    .now-cell .arrow { color: color-mix(in srgb, var(--wc, #889) 55%, #ffffff); }
+    .band { color: #0b1a24; background: color-mix(in srgb, var(--wc, #889) 60%, #ffffff); }
+    .live-tag.forecast,
+    .live-tag.archive { background: var(--c-glass); color: var(--c-accent); }
+  }
   .now-meta {
     grid-column: 1 / -1;
     font-size: 10px;
-    color: #555;
+    color: var(--c-text-2);
     text-align: center;
-    background: rgba(255,255,255,0.5);
+    background: var(--c-glass);
     padding: 4px 8px;
     border-radius: 6px;
   }

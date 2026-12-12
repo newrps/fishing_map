@@ -92,9 +92,9 @@
     right: 0;
     bottom: 0;
     z-index: 1000;
-    background: #fff;
+    background: var(--c-surface);
     border-radius: 18px 18px 0 0;
-    box-shadow: 0 -6px 24px rgba(0, 61, 92, 0.18);
+    box-shadow: 0 -6px 24px var(--c-shadow);
     display: flex;
     flex-direction: column;
     transition: height 0.22s ease;

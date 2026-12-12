@@ -25,18 +25,18 @@
 
 <style>
   .alert {
-    background: #ffebee;
+    background: var(--c-bad-bg);
     border: 1px solid #ef9a9a;
     border-left: 4px solid #c62828;
     border-radius: 10px;
     padding: 7px 10px;
     margin: 0 0 10px;
-    color: #b71c1c;
+    color: var(--c-bad-fg);
     font-size: 12px;
     line-height: 1.45;
   }
   .alert b { display: block; font-size: 13px; margin-bottom: 2px; }
   .kind { font-weight: 700; }
-  .row { color: #7f1d1d; }
-  small { display: block; margin-top: 3px; color: #9e5151; font-size: 10px; }
+  .row { color: var(--c-bad-fg); }
+  small { display: block; margin-top: 3px; color: var(--c-muted); font-size: 10px; }
 </style>

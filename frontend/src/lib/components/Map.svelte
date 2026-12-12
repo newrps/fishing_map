@@ -208,11 +208,11 @@
     if (VWORLD_KEY) {
       const vworldBase = L.tileLayer(
         `https://api.vworld.kr/req/wmts/1.0.0/${VWORLD_KEY}/Base/{z}/{y}/{x}.png`,
-        { attribution: '© VWorld', maxZoom: 19, className: 'vworld-base' }
+        { attribution: '© VWorld', maxZoom: 19, className: 'vworld-base base-tiles' }
       );
       const vworldWhite = L.tileLayer(
         `https://api.vworld.kr/req/wmts/1.0.0/${VWORLD_KEY}/white/{z}/{y}/{x}.png`,
-        { attribution: '© VWorld', maxZoom: 19, className: 'vworld-white' }
+        { attribution: '© VWorld', maxZoom: 19, className: 'vworld-white base-tiles' }
       );
       const vworldMidnight = L.tileLayer(
         `https://api.vworld.kr/req/wmts/1.0.0/${VWORLD_KEY}/midnight/{z}/{y}/{x}.png`,
@@ -232,7 +232,8 @@
     const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap',
       subdomains: 'abc',
-      maxZoom: 19
+      maxZoom: 19,
+      className: 'base-tiles'
     });
     baseLayers['OpenStreetMap'] = osm;
     if (!VWORLD_KEY) osm.addTo(map);

@@ -195,25 +195,25 @@
     margin: -4px 0 10px;
     padding: 6px 10px;
     font-size: 12px;
-    color: #37474f;
-    background: #f4f7fa;
+    color: var(--c-text-2);
+    background: var(--c-surface-2);
     border-radius: 10px;
     font-variant-numeric: tabular-nums;
   }
-  .moon b { color: #003d5c; }
+  .moon b { color: var(--c-text); }
   .moon-emoji { font-size: 14px; margin-right: 2px; }
   header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     padding: 0 4px 10px 4px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--c-line);
     margin-bottom: 10px;
   }
   header h3 {
     font-size: 18px;
     margin: 0 0 4px 0;
-    color: #003D5C;
+    color: var(--c-text);
   }
   .region {
     background: #E3F2FD;
@@ -227,7 +227,7 @@
     display: grid;
     grid-template-columns: 36px 1fr 36px;
     align-items: center;
-    background: #f4f7fa;
+    background: var(--c-surface-2);
     border-radius: 10px;
     padding: 6px;
     margin-bottom: 12px;
@@ -236,14 +236,14 @@
     background: transparent;
     border: none;
     font-size: 24px;
-    color: #003D5C;
+    color: var(--c-text);
     cursor: pointer;
     line-height: 1;
     border-radius: 6px;
     padding: 4px 0;
     transition: background 0.15s;
   }
-  .nav-btn:hover { background: #e3edf4; }
+  .nav-btn:hover { background: var(--c-surface-2); }
 
   .date-info {
     text-align: center;
@@ -251,7 +251,7 @@
   .date-main {
     font-size: 14px;
     font-weight: 600;
-    color: #003D5C;
+    color: var(--c-text);
   }
   .today-tag {
     background: #FFB800;
@@ -264,7 +264,7 @@
   }
   .lunar-info {
     font-size: 11px;
-    color: #888;
+    color: var(--c-muted);
     margin-top: 2px;
   }
   .badge {
@@ -287,28 +287,28 @@
     grid-template-columns: 50px 70px 1fr;
     align-items: center;
     padding: 6px 4px;
-    border-bottom: 1px solid #f5f5f5;
+    border-bottom: 1px solid var(--c-line);
     font-size: 13px;
   }
   .events li:last-child { border-bottom: none; }
   .kind { font-weight: 600; font-size: 12px; }
-  .time { font-family: ui-monospace, monospace; font-size: 14px; color: #333; }
-  .level { color: #777; text-align: right; font-size: 12px; }
+  .time { font-family: ui-monospace, monospace; font-size: 14px; color: var(--c-text-2); }
+  .level { color: var(--c-muted); text-align: right; font-size: 12px; }
 
   .sea-parting {
     margin-top: 8px;
-    background: #FFF8E1;
+    background: var(--c-fair-bg);
     border-left: 3px solid #FFB800;
     border-radius: 6px;
     padding: 6px 10px;
     font-size: 11px;
-    color: #555;
+    color: var(--c-text-2);
   }
 
   .state {
     padding: 20px 0;
     text-align: center;
-    color: #888;
+    color: var(--c-muted);
     font-size: 13px;
   }
   .state.error { color: #d32f2f; }

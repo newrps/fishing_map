@@ -136,25 +136,25 @@
     flex-direction: column;
     gap: 2px;
     padding: 0 4px 10px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--c-line);
     margin-bottom: 10px;
   }
-  h3 { margin: 0; font-size: 17px; color: #003D5C; }
+  h3 { margin: 0; font-size: 17px; color: var(--c-text); }
   .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .coord { font-size: 11px; color: #778; font-variant-numeric: tabular-nums; }
+  .coord { font-size: 11px; color: var(--c-muted); font-variant-numeric: tabular-nums; }
   .now-tag {
     font-size: 10px;
     font-weight: 600;
-    color: #2E7D32;
+    color: var(--c-good-fg);
     margin: 0 0 4px 2px;
   }
-  .state { padding: 18px 0; text-align: center; color: #888; font-size: 13px; }
+  .state { padding: 18px 0; text-align: center; color: var(--c-muted); font-size: 13px; }
   .state.error { color: #d32f2f; }
   .note {
     margin: 0 0 8px;
     font-size: 11px;
-    color: #8D6E00;
-    background: #FFF8E1;
+    color: var(--c-fair-fg);
+    background: var(--c-fair-bg);
     border-radius: 6px;
     padding: 5px 8px;
   }
@@ -163,22 +163,22 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    background: #f4f7fa;
+    background: var(--c-surface-2);
     border-radius: 10px;
     padding: 8px 10px;
     margin-bottom: 8px;
   }
-  .near-label { font-size: 10px; color: #778; }
+  .near-label { font-size: 10px; color: var(--c-muted); }
   .near-name {
     display: flex;
     align-items: center;
     gap: 6px;
     font-size: 14px;
     font-weight: 700;
-    color: #003D5C;
+    color: var(--c-text);
   }
   .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-  .km { font-size: 11px; font-weight: 500; color: #667; }
+  .km { font-size: 11px; font-weight: 500; color: var(--c-muted); }
   .tide-btn {
     flex: none;
     min-height: 36px;
@@ -193,5 +193,5 @@
     font-family: inherit;
   }
   .tide-btn:focus-visible { outline: 2px solid #FFB800; outline-offset: 2px; }
-  .source { margin: 0; font-size: 10px; color: #99a; line-height: 1.4; }
+  .source { margin: 0; font-size: 10px; color: var(--c-muted); line-height: 1.4; }
 </style>
