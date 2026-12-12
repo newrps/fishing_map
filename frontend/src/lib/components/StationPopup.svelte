@@ -11,7 +11,8 @@
   import { stationLink } from '$lib/share';
   import { alertText, alertZones, stationAlerts } from '$lib/warnings';
   import { biteWindows, speciesId } from '$lib/fishing';
-  import { sunTimes } from '$lib/sun';
+  import { fmtMin, sunTimes } from '$lib/sun';
+  import { moonInfo } from '$lib/moon';
 
   export let station: Station;
   export let tide: TideResponse | null = null;
@@ -54,6 +55,7 @@
   $: alerts = isToday(selectedDate) ? stationAlerts($alertZones, station.code) : [];
   $: sun = sunTimes(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate(), station.lat, station.lon);
   $: bite = tide ? biteWindows(tide.events, $speciesId, sun) : null;
+  $: moon = moonInfo(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate(), station.lat, station.lon);
   $: lowestLow = (tide?.events ?? [])
     .filter((e) => e.kind === 'low')
     .reduce<TideEvent | null>(
@@ -128,6 +130,11 @@
     <!-- 만조/간조 -->
     {#if tide}
       <TideCurve events={tide.events} isToday={isToday(selectedDate)} {bite} {sun} />
+      <p class="moon" aria-label="달: {moon.name}, 밝기 {moon.percent}퍼센트">
+        <span class="moon-emoji" aria-hidden="true">{moon.emoji}</span>
+        <b>{moon.name}</b> · 밝기 {moon.percent}%
+        · 월출 {moon.rise == null ? '없음' : fmtMin(moon.rise)} · 월몰 {moon.set == null ? '없음' : fmtMin(moon.set)}
+      </p>
       <ul class="events">
         {#each tide.events as e}
           <li>
@@ -162,6 +169,17 @@
     padding-right: 44px; /* 시트의 닫기 버튼 자리 */
   }
 
+  .moon {
+    margin: -4px 0 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: #37474f;
+    background: #f4f7fa;
+    border-radius: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .moon b { color: #003d5c; }
+  .moon-emoji { font-size: 14px; margin-right: 2px; }
   header {
     display: flex;
     justify-content: space-between;
